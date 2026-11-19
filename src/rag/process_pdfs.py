@@ -1,178 +1,90 @@
-import csv
+"""Re-split page-based chunks into section-based chunks."""
 import json
 import re
-from pathlib import Path
+import sys
+from collections import defaultdict
 
-import pymupdf
+IN_PATH, OUT_PATH = sys.argv[1], sys.argv[2]
+MAX_WORDS = 350
 
-ROOT = Path("data/course_materials")
-MANIFEST = ROOT / "manifest.csv"
-OUTPUT = ROOT / "chunks.jsonl"
+# A numbered section heading: "3 Background", "7.2.6 Exercise 1: Transmitting data..."
+# (excludes code lines like "2 Serial.begin(9600);")
+HEADING = re.compile(r"^(\d+(?:\.\d+)*)\s+([A-Z][^;(){}=]{2,80})$")
 
-MAX_CHARS = 1200
-MIN_CHARS = 100
-
-
-def clean_text(text):
-    """Clean PDF formatting without changing the content."""
-    text = text.replace("\u00a0", " ")
-    text = text.replace("\u00ad", "")
-    text = text.replace("\r\n", "\n")
-
-    # Remove spaces at the ends of lines.
-    lines = [line.strip() for line in text.split("\n")]
-    text = "\n".join(lines)
-
-    # Remove repeated spaces, but preserve line breaks.
-    text = re.sub(r"[ \t]+", " ", text)
-
-    # Reduce excessive blank lines.
-    text = re.sub(r"\n{3,}", "\n\n", text)
-
-    return text.strip()
+chunks = [json.loads(line) for line in open(IN_PATH) if line.strip()]
+docs = defaultdict(list)
+for c in chunks:
+    docs[c["source"]].append(c)
 
 
-def split_into_chunks(text):
-    """Split by paragraphs, preserving line structure."""
-    paragraphs = [
-        p.strip()
-        for p in re.split(r"\n\s*\n", text)
-        if p.strip()
-    ]
+def split_long(paras, max_words):
+    """Group paragraphs into pieces of at most max_words."""
+    pieces, cur = [], []
+    for p in paras:
+        if cur and len(" ".join(cur + [p]).split()) > max_words:
+            pieces.append(cur)
+            cur = []
+        cur.append(p)
+    if cur:
+        pieces.append(cur)
+    return pieces
 
-    chunks = []
-    current = ""
 
-    for paragraph in paragraphs:
+out = []
+for source, cs in docs.items():
+    cs.sort(key=lambda c: c["chunk_id"])
+    first = cs[0]
+    doc_prefix = first["chunk_id"].split("_")[0]
 
-        # Split unusually long paragraphs at line boundaries.
-        if len(paragraph) > MAX_CHARS:
-            pieces = paragraph.split("\n")
+    # 1. Rebuild the whole document as (page, line) pairs
+    def fix(text):
+        text = re.sub(r"\n\n(?=[a-z])", "\n", text)      # blank line inside a sentence
+        return re.sub(r"(\w)-\n(\w)", r"\1\2", text)      # word split by a hyphen: "exper-\niments"
+    lines = [(c["page"], ln) for c in cs for ln in fix(c["content"]).split("\n")]
+
+    # 2. Cut it into sections at each heading
+    sections, title, start_page, body = [], "Introduction", lines[0][0], []
+    in_toc, toc_page = False, None
+    for page, ln in lines:
+        s = ln.strip()
+        if s == "Contents":                       # skip the table of contents
+            in_toc, toc_page = True, page
+            continue
+        if in_toc and page == toc_page:
+            continue
+        in_toc = False
+        if re.fullmatch(r"\d+", s):               # page numbers in the footer
+            continue
+        if HEADING.match(s) or s == "Note on Prompts":
+            if any(b.strip() for b in body):
+                sections.append((title, start_page, body))
+            title, start_page, body = s, page, []
         else:
-            pieces = [paragraph]
+            body.append(s)
+    if any(b.strip() for b in body):
+        sections.append((title, start_page, body))
 
-        for piece in pieces:
-            # If a line itself is too long, retain it whole
-            # rather than risk cutting through an equation.
-            if len(piece) > MAX_CHARS:
-                if current:
-                    chunks.append(current)
-                    current = ""
-                chunks.append(piece)
-                continue
+    # 3. "Note on Prompts" is identical in every manual: keep it only in Lab 0
+    sections = [sec for sec in sections
+                if not (sec[0] == "Note on Prompts" and first["lab_ids"] != [0])]
+    # ...and drop near-empty sections (e.g. a title page with only the lab name)
+    sections = [sec for sec in sections if len(" ".join(sec[2]).split()) >= 20]
 
-            if len(current) + len(piece) + 2 <= MAX_CHARS:
-                current = (
-                    current + "\n\n" + piece
-                    if current else piece
-                )
-            else:
-                if current:
-                    chunks.append(current)
-                current = piece
+    # 4. Split long sections into pieces of at most MAX_WORDS
+    for si, (title, page, body) in enumerate(sections):
+        paras = [p.strip() for p in re.split(r"\n\s*\n", "\n".join(body)) if p.strip()]
+        for n, piece in enumerate(split_long(paras, MAX_WORDS)):
+            out.append({
+                "chunk_id": f"{doc_prefix}_s{si:02d}_c{n}",
+                "lab_ids": first["lab_ids"],
+                "source_type": first["source_type"],
+                "source": source,
+                "page": page,
+                "section": title,
+                "content": "\n\n".join(piece),
+            })
 
-    if current:
-        chunks.append(current)
-
-    # Combine very small final chunks with the previous one.
-    if len(chunks) > 1 and len(chunks[-1]) < MIN_CHARS:
-        chunks[-2] += "\n\n" + chunks[-1]
-        chunks.pop()
-
-    return chunks
-
-
-def get_lab_ids(value):
-    """Convert '0;1' to [0, 1]."""
-    if not value.strip():
-        return []
-
-    return [int(x.strip()) for x in value.split(";")]
-
-
-def process_pdfs():
-    records = []
-    warnings = []
-
-    with MANIFEST.open(newline="", encoding="utf-8-sig") as f:
-        documents = list(csv.DictReader(f))
-
-    for document in documents:
-        filename = document["filename"].strip()
-        access = document["access"].strip().lower()
-        source_type = document["source_type"].strip()
-        lab_ids = get_lab_ids(document["lab_ids"])
-
-        # Only student-accessible documents are allowed.
-        if access != "student":
-            print(f"SKIPPING restricted: {filename}")
-            continue
-
-        if not lab_ids:
-            print(f"SKIPPING missing lab IDs: {filename}")
-            continue
-
-        relative = Path(filename)
-
-        # Disallow paths outside the approved student folder.
-        pdf_path = (ROOT / relative).resolve()
-        student_root = (ROOT / "student").resolve()
-
-        if not pdf_path.is_relative_to(student_root):
-            raise ValueError(
-                f"Document outside student folder: {filename}"
-            )
-
-        if not pdf_path.exists():
-            warnings.append(f"Missing file: {filename}")
-            continue
-
-        print(f"Processing: {filename}")
-
-        with pymupdf.open(pdf_path) as pdf:
-            for page_index, page in enumerate(pdf):
-                page_num = page_index + 1
-
-                raw_text = page.get_text("text", sort=True)
-                cleaned_text = clean_text(raw_text)
-
-                if not cleaned_text:
-                    warnings.append(
-                        f"No text: {filename}, page {page_num}"
-                    )
-                    continue
-
-                chunks = split_into_chunks(cleaned_text)
-
-                for chunk_index, content in enumerate(chunks):
-                    records.append({
-                        "chunk_id": (
-                            f"doc{documents.index(document):03d}"
-                            f"_p{page_num:03d}"
-                            f"_c{chunk_index:03d}"
-                        ),
-                        "lab_ids": lab_ids,
-                        "source_type": source_type,
-                        "source": filename,
-                        "page": page_num,
-                        "content": content
-                    })
-
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-
-    with OUTPUT.open("w", encoding="utf-8") as f:
-        for record in records:
-            f.write(json.dumps(record, ensure_ascii=False) + "\n")
-
-    print("\n-------------------------")
-    print(f"Generated {len(records)} chunks")
-    print(f"Saved to: {OUTPUT}")
-
-    if warnings:
-        print("\nWarnings:")
-        for warning in warnings:
-            print("-", warning)
-
-
-if __name__ == "__main__":
-    process_pdfs()
+with open(OUT_PATH, "w") as f:
+    for c in out:
+        f.write(json.dumps(c, ensure_ascii=False) + "\n")
+print(f"{len(chunks)} page chunks -> {len(out)} section chunks")
