@@ -16,7 +16,7 @@ from pypdf import PdfReader
 
 ROOT = Path("data/course_materials")
 STUDENT_DIR = ROOT / "student"
-OUT_PATH = ROOT / "chunks.jsonl"
+OUT_PATH = ROOT / "chunks_sections.jsonl"
 MAX_WORDS = 350     # keeps every chunk under the embedding model's 512-token limit
 MIN_WORDS = 20      # sections shorter than this (e.g. a bare title page) are dropped
 

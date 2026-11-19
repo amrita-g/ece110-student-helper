@@ -7,7 +7,7 @@ import pymupdf
 
 ROOT = Path("data/course_materials")
 MANIFEST = ROOT / "manifest.csv"
-OUTPUT = ROOT / "chunks.jsonl"
+OUTPUT = ROOT / "chunks_pages.jsonl"
 
 MAX_CHARS = 1200
 MIN_CHARS = 100
