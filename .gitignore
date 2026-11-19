@@ -221,3 +221,30 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# AI helped write this gitignore 
+
+# =====================================
+# ECE 110 AI Student Helper
+# =====================================
+
+# Restricted course/student data
+data/restricted/
+data/course_materials/raw_private/
+
+# Credentials
+.env.*
+!.env.example
+
+# Local model checkpoints and artifacts
+models/checkpoints/
+models/weights/
+*.safetensors
+
+# Vector databases
+chroma_db/
+faiss_index/
+
+# macOS
+.DS_Store
+EOF
