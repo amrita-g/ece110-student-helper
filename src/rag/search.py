@@ -1,19 +1,34 @@
-
+import sys
 import json
 import numpy as np
 from sentence_transformers import SentenceTransformer
 
+# 0. Choose which chunk file to search
+#    python src/rag/search.py            -> section chunks (default)
+#    python src/rag/search.py pages      -> page chunks (for comparison)
+CHUNK_FILES = {
+    "sections": "data/course_materials/chunks_sections.jsonl",
+    "pages": "data/course_materials/chunks_pages.jsonl",
+}
+version = sys.argv[1] if len(sys.argv) > 1 else "sections"
+CHUNKS_FILE = CHUNK_FILES[version]
+
+# bge models work best when the question (not the chunks) starts with this prefix
+QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+
 # 1. Load our RAG dataset
-with open("data/course_materials/chunks.jsonl") as f:
+with open(CHUNKS_FILE) as f:
     chunks = [json.loads(line) for line in f]
 
-print(f"Loaded {len(chunks)} chunks.")
+print(f"Loaded {len(chunks)} chunks from {CHUNKS_FILE}")
 
 # 2. Load the embedding model
 model = SentenceTransformer("BAAI/bge-small-en-v1.5")
 
 # 3. Convert all chunks into numerical vectors
-texts = [chunk["content"] for chunk in chunks]
+#    The section title is included because it carries a lot of meaning.
+#    .get() keeps this working for page chunks, which have no "section" field.
+texts = [f"{chunk.get('section', '')}\n{chunk['content']}" for chunk in chunks]
 
 embeddings = model.encode(
     texts,
@@ -30,7 +45,7 @@ def search(question, current_lab, top_k=3):
 
     # Embed the student's question
     question_vector = model.encode(
-        [question],
+        [QUERY_PREFIX + question],
         normalize_embeddings=True,
         convert_to_numpy=True
     )[0]
@@ -61,20 +76,22 @@ def search(question, current_lab, top_k=3):
 
 
 # 5. Interactive testing
-while True:
-    question = input("\nAsk a question (or type quit): ")
+if __name__ == "__main__":
+    while True:
+        question = input("\nAsk a question (or type quit): ")
 
-    if question.lower() == "quit":
-        break
+        if question.lower() == "quit":
+            break
 
-    lab = int(input("Current lab (0 or 1): "))
+        lab = int(input("Current lab (0 or 1): "))
 
-    results = search(question, lab)
+        results = search(question, lab)
 
-    for chunk, score in results:
-        print("\n" + "=" * 50)
-        print("SOURCE:", chunk["source"])
-        print("PAGE:", chunk["page"])
-        print("SIMILARITY:", round(float(score), 3))
-        print("TEXT:")
-        print(chunk["content"][:1000])
+        for chunk, score in results:
+            print("\n" + "=" * 50)
+            print("SOURCE:", chunk["source"])
+            print("PAGE:", chunk["page"])
+            print("SECTION:", chunk.get("section", "-"))
+            print("SIMILARITY:", round(float(score), 3))
+            print("TEXT:")
+            print(chunk["content"][:1000])
