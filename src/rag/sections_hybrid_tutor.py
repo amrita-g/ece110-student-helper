@@ -35,4 +35,4 @@ if __name__ == "__main__":
     if not TRAINING_PYTHON.is_file() or not (ADAPTER / "adapters.safetensors").is_file():
         raise SystemExit("The MLX training environment or Socratic adapter is missing.")
     print("Using Qwen with the trained Socratic adapter.")
-    main(chunks_version="pages", search_mode="hybrid", generate_reply=generate_with_adapter)
+    main(chunks_version="sections", search_mode="hybrid", generate_reply=generate_with_adapter)
