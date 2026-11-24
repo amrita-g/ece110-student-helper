@@ -19,7 +19,7 @@ def retrieve(question, current_lab, top_k=3):
     return searcher.search(question, current_lab, mode=SEARCH_MODE, top_k=top_k)
 
 
-def generate_answer(question, current_lab):
+def generate_answer(question, current_lab, generate_reply=None):
     retrieved = retrieve(question, current_lab)
 
     if not retrieved:
@@ -66,14 +66,18 @@ STUDENT QUESTION:
 Respond as an ECE 110 tutor.
 """
 
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_prompt},
+    ]
+    if generate_reply is not None:
+        return generate_reply(messages), retrieved
+
     response = requests.post(
         "http://localhost:11434/api/chat",
         json={
             "model": LLM_MODEL,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt}
-            ],
+            "messages": messages,
             "stream": False,
             "think": False,
             "options": {"temperature": 0.3}
@@ -87,7 +91,7 @@ Respond as an ECE 110 tutor.
     return answer, retrieved
 
 
-def main(chunks_version=CHUNKS_VERSION, search_mode=SEARCH_MODE):
+def main(chunks_version=CHUNKS_VERSION, search_mode=SEARCH_MODE, generate_reply=None):
     global searcher, SEARCH_MODE
     searcher = Searcher(chunks_version)
     SEARCH_MODE = search_mode
@@ -101,7 +105,7 @@ def main(chunks_version=CHUNKS_VERSION, search_mode=SEARCH_MODE):
 
         try:
             lab = int(input("Current lab (0 or 1): "))
-            answer, sources = generate_answer(question, lab)
+            answer, sources = generate_answer(question, lab, generate_reply=generate_reply)
 
             print("\n--- QWEN RESPONSE ---")
             print(answer)
@@ -116,6 +120,8 @@ def main(chunks_version=CHUNKS_VERSION, search_mode=SEARCH_MODE):
 
         except requests.exceptions.RequestException:
             print("Cannot connect to Ollama. Is it running?")
+        except RuntimeError as error:
+            print(f"Could not generate a tutor reply: {error}")
         except ValueError:
             print("Please enter a valid lab number.")
 
