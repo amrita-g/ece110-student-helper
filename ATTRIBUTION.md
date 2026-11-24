@@ -19,7 +19,7 @@ No fine-tuning has been performed.
 ### Qwen3-1.7B
 
 Source:
-https://huggingface.co/Qwen/Qwen3-1.7B
+https://huggingface.co/Qwen/Qwen3-1.7B 
 
 Purpose:
 Generate course-grounded tutoring responses.
