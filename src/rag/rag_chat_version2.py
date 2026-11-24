@@ -8,11 +8,14 @@ SEARCH_MODE = "hybrid"        # "dense", "bm25" or "hybrid"
 LLM_MODEL = "qwen3:1.7b"
 
 # Load the chunks, embeddings (from file if saved) and keyword index
-searcher = Searcher(CHUNKS_VERSION)
-print("RAG retrieval ready!")
+searcher = None
 
 
 def retrieve(question, current_lab, top_k=3):
+    global searcher
+    if searcher is None:
+        searcher = Searcher(CHUNKS_VERSION)
+        print("RAG retrieval ready!")
     return searcher.search(question, current_lab, mode=SEARCH_MODE, top_k=top_k)
 
 
@@ -84,7 +87,12 @@ Respond as an ECE 110 tutor.
     return answer, retrieved
 
 
-if __name__ == "__main__":
+def main(chunks_version=CHUNKS_VERSION, search_mode=SEARCH_MODE):
+    global searcher, SEARCH_MODE
+    searcher = Searcher(chunks_version)
+    SEARCH_MODE = search_mode
+    print(f"RAG retrieval ready ({chunks_version}, {search_mode}).")
+
     while True:
         question = input("\nQuestion (or quit): ").strip()
 
@@ -110,3 +118,7 @@ if __name__ == "__main__":
             print("Cannot connect to Ollama. Is it running?")
         except ValueError:
             print("Please enter a valid lab number.")
+
+
+if __name__ == "__main__":
+    main()
