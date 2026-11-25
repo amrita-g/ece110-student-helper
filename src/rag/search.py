@@ -106,6 +106,12 @@ class Searcher:
         q = self.model.encode([QUERY_PREFIX + question], normalize_embeddings=True, convert_to_numpy=True)[0]
         return self.embeddings @ q
 
+    def relevance(self, question, current_lab):
+        """How well the BEST chunk in scope matches the question: its cosine similarity (about 0 to 1).
+        Used for the tutor's "I don't know" check. Only chunks from the current lab or earlier count."""
+        allowed = [i for i, c in enumerate(self.chunks) if min(c["lab_ids"]) <= current_lab]
+        return float(self.dense_scores(question)[allowed].max())
+
     def bm25_scores(self, question):
         """BM25 keyword score for every chunk (higher = more shared rare words)."""
         return self.bm25.get_scores(tokenize(question))
