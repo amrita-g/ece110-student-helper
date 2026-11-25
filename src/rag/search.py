@@ -122,13 +122,24 @@ class Searcher:
 
     # ---------- main entry point ----------
 
-    def search(self, question, current_lab, mode="hybrid", top_k=3, log=True):
+    def search(self, question, current_lab, mode="hybrid", top_k=3, log=True, section=None):
         """Return the top_k chunks as a list of dicts: chunk fields + 'score' + 'mode'."""
         if mode not in MODES:
             raise ValueError(f"mode must be one of {MODES}")
 
         # Lab-aware scope: only chunks from the current lab or earlier ones
         allowed = [i for i, c in enumerate(self.chunks) if min(c["lab_ids"]) <= current_lab]
+
+        if section:
+            def matches_section(chunk):
+                heading = (chunk.get("section") or "").split(maxsplit=1)
+                return current_lab in chunk["lab_ids"] and bool(heading) and (
+                    heading[0] == section or heading[0].startswith(section + ".")
+                )
+
+            matching = [i for i in allowed if matches_section(self.chunks[i])]
+            if matching:
+                allowed = matching
 
         def rank(scores):
             return sorted(allowed, key=lambda i: scores[i], reverse=True)
