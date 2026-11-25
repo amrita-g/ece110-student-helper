@@ -214,7 +214,7 @@ def format_history(history):
 
 def main(
     chunks_version=CHUNKS_VERSION, search_mode=SEARCH_MODE, generate_reply=None,
-    route_request=None, verify_reply=None, extract_resistors=None,
+    route_request=None, verify_reply=None, extract_resistors=None, general_reply=None,
 ):
     global searcher, SEARCH_MODE
     searcher = Searcher(chunks_version)
@@ -290,7 +290,10 @@ def main(
                         print(f"Section {missing} isn’t indexed for Lab {lab}. Check the section number or share the title.")
                         continue
             if route_request and lab == 2 and chunks_version == "sections":
-                if not section and CIRCUIT.search(question):
+                if not section and CIRCUIT.search(question) and (
+                    active_section in {"4.2", "4.2.1", "4.2.2", "6.5"}
+                    or re.search(r"\b(?:circuit|figure\s+5)\b", question, re.IGNORECASE)
+                ):
                     section = "6.5"
                     if CIRCUIT_FOLLOWUP.search(question):
                         reply = (
@@ -348,6 +351,19 @@ def main(
                     route, planned_query, answer_needs = decision
                 else:
                     route = decision
+            if route == "GENERAL" and general_reply is not None:
+                # Explicit references to course work still use the manual.
+                if re.search(r"\blab\s*\d+\b|\b(?:pre[ -]?lab|handout|deliverable|checkpoint|submission)\b",
+                             question, re.IGNORECASE):
+                    route = "SEARCH"
+                else:
+                    reply = general_reply(question, answer_needs)
+                    print("\n--- GENERAL KNOWLEDGE ---")
+                    print(reply)
+                    memory[lab] = [*history, (question, reply)][-3:]
+                    active_sections.pop(lab, None)
+                    pending_clarifications.discard(lab)
+                    continue
             if route == "CLARIFY":
                 reply = (
                     f"Which Lab {lab} exercise or circuit do you mean? "
