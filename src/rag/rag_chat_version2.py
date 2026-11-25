@@ -96,6 +96,8 @@ def main(chunks_version=CHUNKS_VERSION, search_mode=SEARCH_MODE, generate_reply=
     searcher = Searcher(chunks_version)
     SEARCH_MODE = search_mode
     print(f"RAG retrieval ready ({chunks_version}, {search_mode}).")
+    indexed_labs = sorted({lab for chunk in searcher.chunks for lab in chunk["lab_ids"]})
+    lab_options = ", ".join(map(str, indexed_labs))
 
     while True:
         question = input("\nQuestion (or quit): ").strip()
@@ -104,7 +106,7 @@ def main(chunks_version=CHUNKS_VERSION, search_mode=SEARCH_MODE, generate_reply=
             break
 
         try:
-            lab = int(input("Current lab (0 or 1): "))
+            lab = int(input(f"Current lab (indexed: {lab_options}): "))
             answer, sources = generate_answer(question, lab, generate_reply=generate_reply)
 
             print("\n--- QWEN RESPONSE ---")

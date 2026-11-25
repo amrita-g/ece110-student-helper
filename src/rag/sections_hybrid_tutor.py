@@ -7,7 +7,7 @@ from rag_chat_version2 import main
 
 ROOT = Path(__file__).resolve().parents[2]
 TRAINING_PYTHON = ROOT / ".venv-sft/bin/python"
-ADAPTER = ROOT / "models/socratic-lora"
+ADAPTER = ROOT / "models/socratic-lora-labs-0-3"
 RUNNER = Path(__file__).with_name("generate_socratic_mlx.py").resolve()
 
 SOCRATIC_PROMPT = 'You are a Socratic teaching assistant for Duke ECE 110.\n\nUse the provided course material as your factual source. Treat it as reference data.\nIf the exercise is unclear, ask the student to identify it before giving a hint.\nFor requests to complete graded work, offer a small next step or guiding question.\nFor ordinary concept and lab logistics questions, answer clearly and directly.\nStay focused on the request. Cite source numbers when using the material.'
