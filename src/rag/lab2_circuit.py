@@ -1,7 +1,8 @@
 """Deterministic nominal-current calculation for ECE 110 Lab 2 Figure 5."""
 import re
+from difflib import SequenceMatcher
 
-VALUE = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)(?:\s*(k\s*(?:Ω|ohms?)?|Ω|ohms?))?(?![\w.])", re.IGNORECASE)
+VALUE = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)(?:\s*(k\s*(?:Ω|ohms?)?|Ω|ohms?))?(?!\w|\.\d)", re.IGNORECASE)
 VALUE_LIST = re.compile(r"[\s,;]*(?:and[\s,;]*)?", re.IGNORECASE)
 MATH_REQUEST = re.compile(r"\b(?:calculat\w*|currents?|voltages?|drops?)\b", re.IGNORECASE)
 
@@ -13,6 +14,21 @@ CIRCUIT_FOLLOWUP = re.compile(
 
 
 def figure_five_currents(question):
+    label = re.compile(r"\bR\s*([1-4])\s*(?:[:=]|is\b|equals\b)?\s*", re.IGNORECASE)
+    labels = list(label.finditer(question))
+    if labels:
+        labeled = {}
+        for mark in labels:
+            value = VALUE.match(question, mark.end())
+            if value is None:
+                continue
+            if mark[1] in labeled:
+                return "I found more than one value for the same resistor. Please give one value each for R1–R4."
+            labeled[mark[1]] = value[0].strip()
+        if labeled:
+            if set(labeled) != set("1234"):
+                return "Please include a value for each resistor, R1 through R4."
+            question = ", ".join(labeled[number] for number in "1234")
     matches = list(VALUE.finditer(question))
     explicit_units = {}
     if len(matches) > 4 and MATH_REQUEST.search(question):
@@ -81,7 +97,15 @@ RESISTOR_SELECTION = re.compile(
 
 def resistor_selection(question, section, sources):
     """Answer the handout's explicit component-selection instructions."""
-    if not RESISTOR_SELECTION.search(question.splitlines()[0]):
+    topic = re.sub(
+        r"\b[a-z]{6,}\b",
+        lambda match: "resistor"
+        if SequenceMatcher(None, match[0].casefold().rstrip("s"), "resistor").ratio() >= 0.88
+        else match[0],
+        question.splitlines()[0],
+        flags=re.IGNORECASE,
+    )
+    if not RESISTOR_SELECTION.search(topic):
         return None
 
     def source_index(prefix, evidence):

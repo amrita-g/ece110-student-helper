@@ -22,7 +22,7 @@ def main():
         prompt += "\n</think>\n\n"
     answer = generate(
         model, tokenizer, prompt=prompt,
-        max_tokens=48 if classify else 300,
+        max_tokens=128 if "--plan" in sys.argv[2:] else (48 if classify else 300),
         sampler=make_sampler(temp=0 if classify else 0.3),
     ).strip()
     if not answer:
