@@ -103,6 +103,11 @@ def process_pdfs():
         source_type = document["source_type"].strip()
         lab_ids = get_lab_ids(document["lab_ids"])
 
+        # This chunker reads PDFs only; slides (.pptx) are handled by process_pdfs_sections.py
+        if not filename.lower().endswith(".pdf"):
+            print(f"SKIPPING non-PDF: {filename}")
+            continue
+
         # Only student-accessible documents are allowed.
         if access != "student":
             print(f"SKIPPING restricted: {filename}")

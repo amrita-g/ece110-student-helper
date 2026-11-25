@@ -1,13 +1,17 @@
-"""Turn the ECE110 lab manual PDFs into section-based chunks for search.
+"""Turn the ECE 110 course documents into section-based chunks for search.
 
-Reads:  data/course_materials/student/lab_<N>/*.pdf
-Writes: data/course_materials/chunks.jsonl  (one chunk per line)
+Reads:  data/course_materials/manifest.csv   (which documents to use, their labs, who may see them)
+        the PDFs (lab manuals) and PPTX files (lab slides) it lists
+Writes: data/course_materials/chunks_sections.jsonl  (one chunk per line)
 
-Each chunk is one section of a manual (e.g. "7.1 Motion Control"), split further
-only if it is longer than MAX_WORDS. Run from the project's main folder:
+Lab manuals are split at their numbered section headings (e.g. "7.1 Motion Control");
+slides become one chunk per slide. Any section longer than MAX_WORDS is split further.
+Only documents with access = student are used.
 
-    python src/rag/process_pdfs.py
+Run from the project's main folder:
+    python src/rag/process_pdfs_sections.py
 """
+import csv
 import json
 import re
 from pathlib import Path
@@ -15,15 +19,26 @@ from pathlib import Path
 from pypdf import PdfReader
 
 ROOT = Path("data/course_materials")
+MANIFEST = ROOT / "manifest.csv"
 STUDENT_DIR = ROOT / "student"
 OUT_PATH = ROOT / "chunks_sections.jsonl"
 MAX_WORDS = 350     # keeps every chunk under the embedding model's 512-token limit
 MIN_WORDS = 20      # sections shorter than this (e.g. a bare title page) are dropped
 
-# A numbered section heading, e.g. "3 Background" or "7.2.6 Exercise 1: Transmitting data".
-# Characters like ; ( ) { } = are excluded so numbered code lines ("2 Serial.begin(9600);") don't match.
-HEADING = re.compile(r"^(\d+(?:\.\d+)*)\s+([A-Z][^;(){}=]{2,80})$")
+# A numbered section heading, e.g. "3 Background", "7.2.6 Exercise 1: Transmitting data"
+# or "6.5 3-Pin PING))) Sensor and Serial Monitor".
+#  - the first number is at most two digits, so a value like "200 G, or" is not a heading
+#  - '(' ';' '{' '}' '=' are not allowed, so numbered code lines ("2 Serial.begin(9600);") don't match
+HEADING = re.compile(r"^(\d{1,2}(?:\.\d+)*)\s+([A-Z0-9][^;({}=]{2,80})$")
 PAGE_NUMBER = re.compile(r"^\d+$")
+HEADING_TITLES = {"Note on Prompts", "Reminder on Prompts"}   # unnumbered headings to split at
+
+
+def is_heading(line):
+    if line in HEADING_TITLES:
+        return True
+    # A heading never ends like a sentence or a list item: "1 MV." or "200 G, or" are body text
+    return bool(HEADING.match(line)) and not re.search(r"[.,:;]$|\b(or|and)$", line)
 
 
 def clean_page_text(text):
@@ -33,11 +48,12 @@ def clean_page_text(text):
     return text
 
 
-def read_lines(pdf_path):
-    """Return every line of the PDF as (page_number, line), skipping the table of contents."""
-    reader = PdfReader(pdf_path)
+# ---------- reading documents ----------
+
+def read_pdf_lines(path):
+    """Every line of a PDF as (page_number, line), skipping the table of contents."""
     lines = []
-    for page_num, page in enumerate(reader.pages, start=1):
+    for page_num, page in enumerate(PdfReader(path).pages, start=1):
         in_toc = False
         for line in clean_page_text(page.extract_text() or "").split("\n"):
             s = line.strip()
@@ -49,11 +65,11 @@ def read_lines(pdf_path):
     return lines
 
 
-def split_into_sections(lines):
-    """Cut the document at each heading. Returns a list of (title, start_page, body_lines)."""
+def pdf_sections(path):
+    """Cut a PDF at each heading. Returns a list of (title, start_page, body_lines)."""
     sections, title, start_page, body = [], "Introduction", 1, []
-    for page, line in lines:
-        if HEADING.match(line) or line == "Note on Prompts":
+    for page, line in read_pdf_lines(path):
+        if is_heading(line):
             sections.append((title, start_page, body))
             title, start_page, body = line, page, []
         else:
@@ -61,6 +77,24 @@ def split_into_sections(lines):
     sections.append((title, start_page, body))
     return sections
 
+
+def pptx_sections(path):
+    """One section per slide: (slide title, slide number, text lines). Needs python-pptx."""
+    from pptx import Presentation
+    sections = []
+    for number, slide in enumerate(Presentation(path).slides, start=1):
+        texts = [shape.text_frame.text.strip() for shape in slide.shapes
+                 if shape.has_text_frame and shape.text_frame.text.strip()]
+        if not texts:
+            continue
+        title_shape = slide.shapes.title
+        title = title_shape.text_frame.text.strip() if title_shape is not None and title_shape.has_text_frame else texts[0]
+        body = [t for t in texts if t != title]
+        sections.append((f"Slide {number}: {title.splitlines()[0]}", number, "\n".join(body).splitlines()))
+    return sections
+
+
+# ---------- splitting long sections ----------
 
 def split_long(paragraphs, max_words=MAX_WORDS):
     """Group paragraphs into pieces of at most max_words.
@@ -90,41 +124,72 @@ def split_long(paragraphs, max_words=MAX_WORDS):
     return ["".join(t + s for t, s in piece).strip() for piece in pieces]
 
 
-def lab_number(folder):
-    """'lab_3' -> 3"""
-    return int(folder.name.split("_")[1])
+# ---------- manifest ----------
+
+def read_manifest():
+    """Documents to process: only access = student, only files inside the student folder."""
+    with MANIFEST.open(newline="", encoding="utf-8-sig") as f:
+        rows = list(csv.DictReader(f))
+    student_root = STUDENT_DIR.resolve()
+    documents = []
+    for row in rows:
+        filename = row["filename"].strip()
+        if row["access"].strip().lower() != "student":
+            print(f"SKIPPING restricted: {filename}")
+            continue
+        lab_ids = [int(x) for x in row["lab_ids"].split(";") if x.strip()]
+        if not lab_ids:
+            print(f"SKIPPING missing lab IDs: {filename}")
+            continue
+        path = (ROOT / filename).resolve()
+        if not path.is_relative_to(student_root):
+            raise ValueError(f"Document outside the student folder: {filename}")
+        if not path.exists():
+            print(f"WARNING missing file: {filename}")
+            continue
+        documents.append({"filename": filename, "path": path, "lab_ids": lab_ids,
+                          "source_type": row["source_type"].strip()})
+    return documents
 
 
 def main():
-    pdfs = sorted(STUDENT_DIR.glob("lab_*/*.pdf"), key=lambda p: lab_number(p.parent))
-    if not pdfs:
-        raise SystemExit(f"No PDFs found in {STUDENT_DIR}/lab_*/ - run this from the project's main folder.")
+    documents = read_manifest()
+    if not documents:
+        raise SystemExit(f"No documents found via {MANIFEST} - run this from the project's main folder.")
 
     chunks = []
-    for doc_index, pdf_path in enumerate(pdfs):
-        lab = lab_number(pdf_path.parent)
-        sections = split_into_sections(read_lines(pdf_path))
+    for doc_index, doc in enumerate(documents):
+        suffix = doc["path"].suffix.lower()
+        if suffix == ".pdf":
+            sections = pdf_sections(doc["path"])
+        elif suffix == ".pptx":
+            sections = pptx_sections(doc["path"])
+        else:
+            print(f"SKIPPING unsupported file type: {doc['filename']}")
+            continue
 
+        before = len(chunks)
         for sec_index, (title, page, body) in enumerate(sections):
-            # "Note on Prompts" is identical in every manual: keep it only in Lab 0
-            if title == "Note on Prompts" and lab != 0:
+            # "Note on Prompts" is the same in every manual: keep it only once (Lab 0)
+            if title in HEADING_TITLES and 0 not in doc["lab_ids"]:
                 continue
             if len(" ".join(body).split()) < MIN_WORDS:
                 continue
-
             paragraphs = [p.strip() for p in re.split(r"\n\s*\n", "\n".join(body)) if p.strip()]
             for piece_index, piece in enumerate(split_long(paragraphs)):
                 chunks.append({
                     "chunk_id": f"doc{doc_index:03d}_s{sec_index:02d}_c{piece_index}",
-                    "lab_ids": [lab],
-                    "source_type": "lab_manual",
-                    "source": str(pdf_path.relative_to(ROOT)),
+                    "lab_ids": doc["lab_ids"],
+                    "source_type": doc["source_type"],
+                    "source": doc["filename"],
                     "page": page,
                     "section": title,
                     "content": piece,
                 })
 
-        print(f"Lab {lab}: {pdf_path.name} -> {sum(c['lab_ids'] == [lab] for c in chunks)} chunks")
+        print(f"\nLab {doc['lab_ids']}: {doc['filename']} -> {len(chunks) - before} chunks")
+        for c in chunks[before:]:
+            print(f"   p{c['page']:<3} {len(c['content'].split()):4}w  {c['section'][:70]}")
 
     with open(OUT_PATH, "w", encoding="utf-8") as f:
         for c in chunks:

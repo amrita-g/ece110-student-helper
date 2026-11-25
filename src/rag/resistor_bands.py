@@ -7,7 +7,25 @@ MULTIPLIERS = {-2: "silver", -1: "gold", **dict(enumerate(COLORS))}
 TOLERANCE = {Decimal("1"): "brown", Decimal("2"): "red", Decimal("0.5"): "green",
              Decimal("0.25"): "blue", Decimal("0.1"): "violet", Decimal("0.05"): "gray",
              Decimal("5"): "gold", Decimal("10"): "silver"}
+# Labs where resistor color codes are graded work (Lab 2 Pre-lab Deliverable 1:
+# a table of resistor values and color codes), so the tutor does not convert them.
+COLOR_CODES_GRADED_IN_LABS = {2}
+
+COLOR_CODE_HINT = (
+    "In Lab 2, the resistor color-code table is part of your pre-lab (Deliverable 1), "
+    "so I won't convert values for you. The EGRWiki Resistor Color Codes page explains what each "
+    "band means: the first two bands are digits, the third is the multiplier, and the fourth is "
+    "the tolerance. Try one yourself, and ask your TA if you get stuck."
+)
+
 RESISTANCE = re.compile(r"(?<!\w)(\d+(?:\.\d+)?)\s*(k|mega|m(?![a-z]))?\s*(?:[ΩΩ]|ohms?)\b", re.IGNORECASE)
+
+
+def color_code_request(question):
+    """True when the student asks about resistor color bands."""
+    return bool(re.search(r"\b(?:colou?rs?|bands?)\b", question, re.IGNORECASE)) and bool(
+        re.search(r"\bresistors?\b|\bohms?\b|[ΩΩ]|\d\s*k\b", question, re.IGNORECASE)
+    )
 
 
 def resistor_bands(question):

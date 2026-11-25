@@ -4,7 +4,8 @@ import unicodedata
 
 import requests
 
-from lab2_circuit import CIRCUIT, CIRCUIT_FOLLOWUP, figure_five_currents, resistor_selection
+from lab2_circuit import check_figure_five, wants_circuit_check
+from resistor_bands import COLOR_CODE_HINT, COLOR_CODES_GRADED_IN_LABS, color_code_request
 from search import Searcher   # our search.py: dense + BM25 + hybrid, saved embeddings, search log
 
 # SETTINGS
@@ -34,15 +35,6 @@ def generate_answer(question, current_lab, generate_reply=None, history=(), sear
 
     if not retrieved:
         return "I couldn’t find relevant course material. Ask your TA to confirm.", []
-
-    if current_lab == 2 and section:
-        selection = resistor_selection(question, section, retrieved)
-        if compare_section:
-            previous_selection = resistor_selection(question, compare_section, retrieved)
-            if selection and previous_selection:
-                return f"§{section}: {selection}\n§{compare_section}: {previous_selection}", retrieved
-        elif selection:
-            return selection, retrieved
 
     # Format retrieved content and citations
     context_parts = []
@@ -214,7 +206,7 @@ def format_history(history):
 
 def main(
     chunks_version=CHUNKS_VERSION, search_mode=SEARCH_MODE, generate_reply=None,
-    route_request=None, verify_reply=None, extract_resistors=None, general_reply=None,
+    route_request=None, verify_reply=None, general_reply=None,
 ):
     global searcher, SEARCH_MODE
     searcher = Searcher(chunks_version)
@@ -225,7 +217,6 @@ def main(
     memory = {}
     pending_clarifications = set()
     active_sections = {}
-    proposed_resistors = {}
     lab = None
     print("Type /lab followed by a lab number to switch labs.")
 
@@ -254,14 +245,19 @@ def main(
 
         try:
             history = memory.get(lab, [])
-            if lab in proposed_resistors:
-                proposal = proposed_resistors.pop(lab)
-                if question.casefold().rstrip(".!?") in {"yes", "confirm", "correct"}:
-                    print(f"\n--- CIRCUIT CALCULATION ---\n{figure_five_currents(proposal)}")
-                    continue
-                if question.casefold().rstrip(".!?") in {"no", "cancel"}:
-                    print("Send the values again with the R1–R4 labels or units you intended.")
-                    continue
+
+            # Lab 2: resistor color codes are graded pre-lab work, so give a hint instead
+            if lab in COLOR_CODES_GRADED_IN_LABS and color_code_request(question):
+                print(f"\n{COLOR_CODE_HINT}")
+                memory[lab] = [*history, (question, COLOR_CODE_HINT)][-3:]
+                continue
+
+            # Lab 2 Figure 5: check the student's own KVL/KCL values (never reveals the answers)
+            if lab == 2 and wants_circuit_check(question):
+                reply = check_figure_five(question)
+                print(f"\n--- ANSWER CHECK ---\n{reply}")
+                memory[lab] = [*history, (question, reply)][-3:]
+                continue
             section = None
             compare_section = None
             section_followup = False
@@ -289,56 +285,6 @@ def main(
                     if missing:
                         print(f"Section {missing} isn’t indexed for Lab {lab}. Check the section number or share the title.")
                         continue
-            if route_request and lab == 2 and chunks_version == "sections":
-                if not section and CIRCUIT.search(question) and (
-                    active_section in {"4.2", "4.2.1", "4.2.2", "6.5"}
-                    or re.search(r"\b(?:circuit|figure\s+5)\b", question, re.IGNORECASE)
-                ):
-                    section = "6.5"
-                    if CIRCUIT_FOLLOWUP.search(question):
-                        reply = (
-                            "Lab 2 Figure 5: connect R1 from the 2 V supply to the junction. "
-                            "From the junction to ground, one branch has R2 and the other has R3 and R4 in series. "
-                            "Turn the supply output off before opening a branch to insert the ammeter in series. "
-                            "Once the meter is connected, turn the output back on to read the current. "
-                            "Give me the four resistor values in R1–R4 order for the expected currents "
-                            "(Figure 5, p. 8; §6.5, p. 17)."
-                        )
-                        print(f"\n{reply}")
-                        active_sections[lab] = section
-                        memory[lab] = [*history, (question, reply)][-3:]
-                        pending_clarifications.discard(lab)
-                        continue
-                elif not section and active_section in {"4.2", "4.2.1", "4.2.2", "6.5"}:
-                    calculation = figure_five_currents(question)
-                    if extract_resistors and (
-                        calculation is None or calculation.startswith("Please send all four")
-                    ) and any(char.isdigit() for char in question):
-                        proposal = extract_resistors(question)
-                        if proposal:
-                            proposed_resistors[lab] = proposal
-                            print(
-                                f"I read R1–R4 as {proposal}. Is that correct? "
-                                "Type yes to calculate, or send a correction."
-                            )
-                            continue
-                        if calculation is None and len(re.findall(r"(?<![\w.])\d+(?:\.\d+)?", question)) >= 4:
-                            calculation = (
-                                "I couldn't reliably read all four resistor values. "
-                                "Please label them R1–R4 and include any ambiguous units."
-                            )
-                    if calculation is not None:
-                        print(f"\n--- CIRCUIT CALCULATION ---\n{calculation}")
-                        memory[lab] = [*history, (question, calculation)][-3:]
-                        pending_clarifications.discard(lab)
-                        continue
-                    if CIRCUIT_FOLLOWUP.search(question):
-                        print(
-                            "\nFor the Lab 2 Figure 5 circuit, give the four resistor values "
-                            "in R1–R4 order and I’ll calculate the expected currents at 2 V."
-                        )
-                        memory[lab] = [*history, (question, "Asked for R1–R4 values.")][-3:]
-                        continue
             planned_query = ""
             answer_needs = ""
             if section:
@@ -357,7 +303,7 @@ def main(
                              question, re.IGNORECASE):
                     route = "SEARCH"
                 else:
-                    reply = general_reply(question, answer_needs)
+                    reply = general_reply(question, answer_needs, lab)
                     print("\n--- GENERAL KNOWLEDGE ---")
                     print(reply)
                     memory[lab] = [*history, (question, reply)][-3:]
