@@ -10,9 +10,12 @@ Matching is tolerant, so page and section chunks are scored fairly:
      across two chunks.
 
 Run from the project's main folder:
-    python -m src.evaluation.evaluate_retrieval
-Prints the results table and saves it to results/retrieval_summary.csv.
+    python -m src.evaluation.evaluate_retrieval_v2
+    python -m src.evaluation.evaluate_retrieval_v2 --chunking-only
+The full benchmark writes results/retrieval_summary.csv. Chunking-only checks all
+lab-eligible chunks and writes per-question results to results/chunking_coverage.csv.
 """
+import argparse
 from contextlib import redirect_stdout
 import csv
 import json
@@ -26,6 +29,7 @@ from src.rag.search import CHUNK_FILES, Searcher
 
 QUESTIONS_FILE = Path("data/evaluation/retrieval_questions.jsonl")
 OUTPUT_FILE = Path("results/retrieval_summary.csv")
+COVERAGE_FILE = Path("results/chunking_coverage.csv")
 TOP_K = 5
 OVERLAP_THRESHOLD = 0.8     # share of evidence content words that must appear in the chunk
 MIN_CONTENT_WORDS = 8       # shorter evidence must match exactly (too easy to match by chance)
@@ -53,14 +57,21 @@ def content_words(text):
     return [w for w in re.findall(r"\w+", join_hyphens(text)) if w not in STOPWORDS]
 
 
-def contains_evidence(chunk_text, evidence):
-    if squash(evidence) in squash(chunk_text):
-        return True
+def evidence_match(chunk_text, evidence):
+    """Classify a match so overlap-only results can be reviewed by hand."""
+    normalized = squash(evidence)
+    if normalized and normalized in squash(chunk_text):
+        return "normalized_exact"
     words = content_words(evidence)
-    if len(words) < MIN_CONTENT_WORDS:
-        return False
-    chunk_words = set(content_words(chunk_text))
-    return sum(w in chunk_words for w in words) / len(words) >= OVERLAP_THRESHOLD
+    if len(words) >= MIN_CONTENT_WORDS:
+        chunk_words = set(content_words(chunk_text))
+        if sum(w in chunk_words for w in words) / len(words) >= OVERLAP_THRESHOLD:
+            return "word_overlap"
+    return "missing"
+
+
+def contains_evidence(chunk_text, evidence):
+    return evidence_match(chunk_text, evidence) != "missing"
 
 
 def is_correct(chunk, references):
@@ -83,10 +94,73 @@ def unanswerable(chunks, questions):
     return [q["id"] for q in questions if not any(is_correct(c, q["expected_sources"]) for c in chunks)]
 
 
+def chunking_coverage(questions):
+    fields = (
+        "chunks", "id", "current_lab", "question", "match", "expected_source",
+        "expected_page", "expected_evidence", "matched_chunk_id", "matched_page", "matched_section",
+    )
+    COVERAGE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with COVERAGE_FILE.open("w", newline="", encoding="utf-8") as output:
+        writer = csv.DictWriter(output, fieldnames=fields)
+        writer.writeheader()
+        for version, filename in CHUNK_FILES.items():
+            by_source = {}
+            for line in Path(filename).read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    chunk = json.loads(line)
+                    by_source.setdefault(chunk["source"], []).append(chunk)
+
+            counts = {"normalized_exact": 0, "word_overlap": 0, "missing": 0}
+            for question in questions:
+                refs = question["expected_sources"]
+                matches = []
+                for ref in refs:
+                    for chunk in by_source.get(ref["source"], ()):
+                        if min(chunk["lab_ids"]) > question["current_lab"]:
+                            continue
+                        match = evidence_match(chunk["content"], ref["evidence_text"])
+                        if match != "missing":
+                            matches.append((match, ref, chunk))
+
+                # Preserve the existing any-reference criterion and prefer exact evidence.
+                match, ref, chunk = min(
+                    matches, key=lambda item: item[0] != "normalized_exact",
+                    default=("missing", {}, {}),
+                )
+                counts[match] += 1
+                expected = [ref] if ref else refs
+                writer.writerow({
+                    "chunks": version,
+                    "id": question["id"],
+                    "current_lab": question["current_lab"],
+                    "question": question["question"],
+                    "match": match,
+                    "expected_source": " | ".join(r["source"] for r in expected),
+                    "expected_page": " | ".join(str(r.get("page", "")) for r in expected),
+                    "expected_evidence": " | ".join(r["evidence_text"] for r in expected),
+                    "matched_chunk_id": chunk.get("chunk_id", ""),
+                    "matched_page": chunk.get("page", ""),
+                    "matched_section": chunk.get("section", ""),
+                })
+
+            covered = len(questions) - counts["missing"]
+            print(f"{version}: {covered}/{len(questions)} covered "
+                  f"({counts['normalized_exact']} exact, {counts['word_overlap']} overlap-only, "
+                  f"{counts['missing']} missing)")
+    print(f"Saved to {COVERAGE_FILE}")
+
+
 # ---------- benchmark ----------
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--chunking-only", action="store_true", help="check evidence coverage without running search")
+    args = parser.parse_args()
     questions = [json.loads(line) for line in QUESTIONS_FILE.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if args.chunking_only:
+        chunking_coverage(questions)
+        return
+
     header = ["chunks", "method", "questions", "hit_at_1", "hit_at_3", "mrr_at_5", "mean_search_ms"]
     rows = []
 

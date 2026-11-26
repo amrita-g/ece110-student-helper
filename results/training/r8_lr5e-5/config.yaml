@@ -1,0 +1,23 @@
+{
+  "model": "Qwen/Qwen3-1.7B-MLX-4bit",
+  "train": true,
+  "data": "data/sft/socratic_v2",
+  "fine_tune_type": "lora",
+  "mask_prompt": true,
+  "batch_size": 1,
+  "num_layers": 16,
+  "iters": 500,
+  "steps_per_report": 10,
+  "steps_per_eval": 25,
+  "val_batches": -1,
+  "save_every": 25,
+  "max_seq_length": 2048,
+  "seed": 0,
+  "learning_rate": 5e-05,
+  "lora_parameters": {
+    "rank": 8,
+    "scale": 20.0,
+    "dropout": 0.0
+  },
+  "adapter_path": "models/sweep/r8_lr5e-5"
+}
