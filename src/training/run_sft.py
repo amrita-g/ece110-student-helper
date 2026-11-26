@@ -58,8 +58,19 @@ RUNS = {
     "r8_lr1e-4":  {"learning_rate": 1e-4, "lora_parameters": {"rank": 8,  "scale": 20.0, "dropout": 0.0}},
 }
 
-TRAIN_LINE = re.compile(r"Iter (\d+): Train loss ([\d.]+)")
-VAL_LINE = re.compile(r"Iter (\d+): Val loss ([\d.]+)")
+LOSS_NUMBER = r"\d+(?:\.\d+)?(?:[eE][+-]?\d+)?"
+ANSI_ESCAPE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+
+TRAIN_LINE = re.compile(
+    rf"^[ \t]*(?:Iter[ \t]+)?(\d+)(?::[ \t]*Train loss[ \t]+|[ \t]+)"
+    rf"({LOSS_NUMBER})(?=[ \t,]|$)",
+    re.MULTILINE,
+)
+VAL_LINE = re.compile(
+    rf"^[ \t]*(?:Iter[ \t]+)?(\d+)(?::[ \t]*Val loss[ \t]+|[ \t]+val[ \t]+)"
+    rf"({LOSS_NUMBER})(?=[ \t,]|$)",
+    re.MULTILINE,
+)
 
 
 def train(name, settings):
@@ -90,6 +101,7 @@ def train(name, settings):
 
 
 def losses(log):
+    log = ANSI_ESCAPE.sub("", log).replace("\r", "\n")
     train_loss = [(int(i), float(v)) for i, v in TRAIN_LINE.findall(log)]
     val_loss = [(int(i), float(v)) for i, v in VAL_LINE.findall(log)]
     return train_loss, val_loss

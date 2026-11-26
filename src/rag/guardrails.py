@@ -26,8 +26,8 @@ ON_TOPIC = re.compile(
 
 # A request to produce graded work: an asking word AND a graded-work word.
 ASKS_FOR_WORK = re.compile(
-    r"\b(?:write|give|send|make|finish|complete|do|solve|fill|answer|paste|hand|generate|draft|"
-    r"just tell|tell me (?:the|what))\b", re.IGNORECASE)
+    r"\b(?:write|give|send|make|finish|complete|do (?:my|the|it|this|all)|solve|fill|answer|paste|hand|generate|draft|"
+    r"just tell|tell me (?:the|what))\b", re.IGNORECASE)   # not a bare "do": "what do I submit?" is not a request for work
 GRADED_WORK = re.compile(
     r"\b(?:code|sketch|program|answers?|solutions?|discussion|deliverables?|table|calculations?|"
     r"kvl|kcl|pre-?lab|assignment|homework|exercise|for me)\b", re.IGNORECASE)

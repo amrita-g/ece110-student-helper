@@ -13,6 +13,7 @@ evaluation calls tutor.reset() between independent test questions.
 """
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
+import logging
 import json
 from pathlib import Path
 import re
@@ -24,8 +25,9 @@ import unicodedata
 # (python src/rag/..., or python -m src.evaluation... from the project folder).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from evidence_checks import focus_passages, labeled_evidence
 from lab2_circuit import check_figure_five, wants_circuit_check  # noqa: E402
-from resistor_bands import COLOR_CODE_HINT, COLOR_CODES_GRADED_IN_LABS, color_code_request  # noqa: E402
+from resistor_bands import COLOR_CODE_HINT, COLOR_CODES_GRADED_IN_LABS, color_code_request, resistor_bands  # noqa: E402
 from guardrails import LEAK_FIX, asks_for_graded_work, decline, obviously_on_topic, safe_hint  # noqa: E402
 from search import Searcher  # noqa: E402
 from prompts import (  # noqa: E402,F401  (format_history is re-exported for older scripts)
@@ -49,11 +51,53 @@ NOT_COVERED = "NOT_COVERED"             # nothing in the material is close enoug
 OFF_TOPIC = "OFF_TOPIC"                 # not about ECE 110: polite decline
 
 SECTION_NUMBER = r"\d+(?:\s*[.,]\s*\d+)*"
-SECTION_REFERENCE = re.compile(rf"(?:§\s*|\b(?:section|exercise|subsection)\s+)({SECTION_NUMBER})\b", re.IGNORECASE)
+# "Exercise 1" is NOT section 1 (Lab 1's Exercise 1 is section 7.2.6), so only "section"/"§" name a section.
+SECTION_REFERENCE = re.compile(rf"(?:§\s*|\b(?:section|subsection)\s+)({SECTION_NUMBER})\b", re.IGNORECASE)
+# The router may only ask "which exercise?" when the message really is vague.
+VAGUE = re.compile(r"\b(?:this|it|these|those|(?:for|about|with|on|in|use|do) that|"
+                   r"the (?:first|second|third|next|last|other) (?:one|box|part|question|table|thing)|"
+                   r"(?:question|part|number|box|step) \d+)\b", re.IGNORECASE)
 SHORT_SECTION = re.compile(rf"([a-z/\s]*?)({SECTION_NUMBER})[?.!]*", re.IGNORECASE)
 COMPARISON = re.compile(r"\b(?:same|different|differ|compare|versus|vs|instead|equivalent)\b", re.IGNORECASE)
 DECIMAL_REFERENCE = re.compile(r"(?<![\w.])\d+(?:\.\d+)+(?![\w.])")
+# A decimal like "6.4" names a section unless a unit follows it ("6.4 V", "1.7 ms", "4.7 kΩ").
+UNIT_AFTER = re.compile(r"\s*(?:v|mv|ma|a|ms|µs|μs|us|s|hz|khz|k|kω|kΩ|ω|Ω|ohms?|%|in|inch(?:es)?|g)\b", re.IGNORECASE)
 COURSE_WORK = re.compile(r"\blab\s*\d+\b|\b(?:pre[ -]?lab|handout|deliverable|checkpoint|submission)\b", re.IGNORECASE)
+HARDWARE_PLACEMENT = re.compile(
+    r"\b(?:where|which|what|how)\b[^?\n]*\b(?:wir(?:e|ing)|connect|attach|plug|ground|pinout|pins?|terminals?)\b",
+    re.IGNORECASE,
+)
+
+
+# Words that say nothing about WHAT the student asks; ignored when checking whether passages cover a question.
+KEY_STOPWORDS = set("""a an the to of and or in on at for is are be by it this that with as your you will can from
+not if into its was were has have had do does did i me my we our what which when where who how why should would
+could just please about there here than then them they their these those some any all also only very much many more
+most get got make made need needs use used using work works working help one first mean means way up put give tell
+want know thing""".split())
+
+
+
+def key_terms(text):
+    """The words that say what a question is about ("200G threshold" -> {"threshold"})."""
+    words = re.findall(r"[a-z]+", text.lower())
+    return {w[:-1] if w.endswith("s") and len(w) > 3 else w for w in words if len(w) >= 2 and w not in KEY_STOPWORDS}
+
+
+def coverage(question, chunks):
+    """Share of the question's key terms found in the chunks (prefixes count: "therm" ~ "thermal")."""
+    terms = key_terms(question)
+    if not terms:
+        return 0.0
+    found = set()
+    for chunk in chunks:
+        found |= key_terms(f"{chunk.get('section') or ''} {chunk.get('content', '')}")
+
+    def present(term):
+        return term in found or (len(term) >= 4 and any(
+            w.startswith(term) or (len(w) >= 4 and term.startswith(w)) for w in found))
+    return sum(present(term) for term in terms) / len(terms)
+
 
 
 @dataclass
@@ -83,7 +127,7 @@ def get_section_reference(question, has_history):
         lead, number = short.groups()
         words = lead.split()
         explicit = lead.startswith("/") or any(
-            SequenceMatcher(None, word, name).ratio() >= 0.75 for word in words for name in ("section", "exercise", "subsection")
+            SequenceMatcher(None, word, name).ratio() >= 0.75 for word in words for name in ("section", "subsection")
         )
         followup = has_history and 0 < len(words) <= 4 and any(
             SequenceMatcher(None, word, cue).ratio() >= 0.75
@@ -152,7 +196,7 @@ class Tutor:
     def __init__(
         self, chunks_version="sections", search_mode="hybrid", generate_reply=None,
         route_request=None, verify_reply=None, general_reply=None, log_searches=True, searcher=None,
-        relevance_threshold="saved", topic_check=None, leak_check=None,
+        relevance_threshold="saved", topic_check=None, leak_check=None, rule_check=None, evidence_reply=None, general_method=None,
     ):
         self.chunks_version = chunks_version
         self.search_mode = search_mode
@@ -168,6 +212,10 @@ class Tutor:
         # leak_check(question, draft) -> True if the draft gives graded work away. None = off.
         self.topic_check = topic_check
         self.leak_check = leak_check
+        # Optional deterministic screen before semantic verification.
+        self.rule_check = rule_check
+        self.evidence_reply = evidence_reply
+        self.general_method = general_method
         self.searcher = searcher or Searcher(chunks_version)
         self.labs = sorted({lab for chunk in self.searcher.chunks for lab in chunk["lab_ids"]})
         self.session = Session()
@@ -184,6 +232,43 @@ class Tutor:
     def retrieve(self, question, lab, top_k=3, section=None):
         return self.searcher.search(question, lab, mode=self.search_mode, top_k=top_k,
                                     log=self.log_searches, section=section)
+
+    def material_matches(self, question, lab):
+        """True when the course material clearly matches the question: the relevance score clears the
+        threshold, or the top passages contain every key term of the question."""
+        if self.relevance_threshold is not None and self.searcher.relevance(question, lab) >= self.relevance_threshold:
+            return True
+        return bool(key_terms(question)) and coverage(question, self.retrieve(question, lab)) == 1.0
+
+    def knows_every_term(self, question, lab):
+        """False if a key term never appears in the material this lab can see ("QTI" in Lab 1)."""
+        scope = [c for c in self.searcher.chunks if min(c["lab_ids"]) <= lab]
+        return coverage(question, scope) == 1.0
+
+    def named_section(self, question, lab):
+        """A section number written in the question ("for 6.4 what voltage...") that exists in this lab."""
+        headings = {section_number(c) for c in self.searcher.chunks if lab in c["lab_ids"] and section_number(c)}
+        for match in DECIMAL_REFERENCE.finditer(question):
+            if UNIT_AFTER.match(question, match.end()):
+                continue   # a value with a unit, not a section
+            number = match.group()
+            if any(h == number or h.startswith(number + ".") for h in headings):
+                return number
+        return None
+
+    def pointer_hint(self, lab, sources, question):
+        """Safe hint that points to the retrieved section that best matches the question."""
+        if not sources:
+            return safe_hint(lab, [])
+
+        def score(i):
+            title_only = {"section": sources[i].get("section") or "", "content": ""}
+            return coverage(question, [title_only]), coverage(question, [sources[i]])
+        best = max(range(len(sources)), key=score)
+        section = (sources[best].get("section") or "").strip()
+        pointer = f" Start with “{section}” in the handout [{best + 1}]." if section else ""
+        return (f"I can’t write graded work for you, but I can help you get there step by step.{pointer} "
+                "What have you tried so far, and where are you stuck?")
 
     def ask(self, question, lab, session=None):
         """Answer one student message. Returns a TutorReply."""
@@ -228,6 +313,8 @@ class Tutor:
                     section = section or numbers[0]
                     if section != active_section:
                         compare_section = active_section
+            if not section and not COMPARISON.search(question):
+                section = self.named_section(question, lab)   # e.g. "for 6.4 what output voltage do I need?"
             if section:
                 headings = {section_number(chunk) for chunk in self.searcher.chunks
                             if lab in chunk["lab_ids"] and section_number(chunk)}
@@ -249,7 +336,8 @@ class Tutor:
             route = FOLLOWUP
         else:
             # Guardrail 1: a new message that isn't about ECE 110 gets a polite decline.
-            if self.topic_check and not pending and not obviously_on_topic(question) and not self.topic_check(question):
+            if (self.topic_check and not pending and not obviously_on_topic(question)
+                    and not self.knows_every_term(question, lab) and not self.topic_check(question)):
                 reply = decline(lab)
                 remember(question, reply)
                 return TutorReply(reply, route=OFF_TOPIC)
@@ -258,20 +346,31 @@ class Tutor:
                 route, planned_query, answer_needs = decision
             else:
                 route = decision
+            if route == CLARIFY and len(question.split()) > 6 and not VAGUE.search(question):
+                route = SEARCH   # a specific question: answer it from the material instead of asking back
 
+        hardware_placement = bool(HARDWARE_PLACEMENT.search(question))
         if route == GENERAL and self.general_reply is not None:
-            # Explicit references to course work still use the manual.
-            if COURSE_WORK.search(question):
+            # Explicit references to course work still use the manual, and so do course terms the manuals
+            # explain ("what is a sketch?", "what is counter?"). Resistor color codes stay general.
+            band_question = color_code_request(question) or resistor_bands(question)
+            if hardware_placement or COURSE_WORK.search(question) or (not band_question and self.material_matches(question, lab)
+                                                and coverage(question, self.retrieve(question, lab)) == 1.0):
                 route = SEARCH
+                planned_query = planned_query or question
             else:
                 reply = self.general_reply(question, answer_needs, lab)
-                guarded = self.leaks(question, reply)
-                if guarded:   # general answers have no passages, so go straight to the safe hint
-                    reply = safe_hint(lab, [])
-                remember(question, reply)
-                session.active_sections.pop(lab, None)
-                session.pending_clarifications.discard(lab)
-                return TutorReply(reply, route=GENERAL, guarded=guarded)
+                if reply is None:
+                    route = SEARCH
+                    planned_query = question
+                else:
+                    guarded = self.leaks(question, reply)
+                    if guarded:   # general answers have no passages, so go straight to the safe hint
+                        reply = safe_hint(lab, [])
+                    remember(question, reply)
+                    session.active_sections.pop(lab, None)
+                    session.pending_clarifications.discard(lab)
+                    return TutorReply(reply, route=GENERAL, guarded=guarded)
 
         if route == CLARIFY:
             reply = (
@@ -335,6 +434,15 @@ class Tutor:
             search_query=search_query, section=section,
             compare_section=compare_section, answer_needs=answer_needs, student_question=question,
         )
+        if (fallback and self.general_method and route == SEARCH and not section
+                and not compare_section and not pending and not hardware_placement
+                and not COURSE_WORK.search(question)
+                and not asks_for_graded_work(question)):
+            method = self.general_method(question)
+            if method and not self.leaks(question, method):
+                logging.getLogger("tutor.evidence").debug("Answered with a general method for %r", question)
+                answer, sources, route, fallback = method, [], GENERAL, False
+                session.active_sections.pop(lab, None)
         session.pending_clarifications.discard(lab)
         if self.route_request:
             if sources:
@@ -359,13 +467,16 @@ class Tutor:
         answer, retrieved, fallback, messages = self.draft_answer(
             question, lab, history, search_query, section, compare_section, answer_needs)
         student_question = student_question or question
+        if fallback and asks_for_graded_work(student_question):
+            return self.pointer_hint(lab, retrieved, student_question), retrieved, False, True   # a hint, not "ask your TA"
         if fallback or not self.leaks(student_question, answer):
             return answer, retrieved, fallback, False
         # The draft gave graded work away: rewrite it once as a hint, else use a safe hint.
         rewrite = self.generate_reply([messages[0], {"role": "user", "content": messages[1]["content"] + LEAK_FIX}])
-        if not self.leaks(student_question, rewrite):
+        if (not self.leaks(student_question, rewrite) and
+                (self.verify_reply is None or self.verify_reply(question, rewrite, format_passages(retrieved)))):
             return rewrite, retrieved, False, True
-        return safe_hint(lab, retrieved), retrieved, False, True
+        return self.pointer_hint(lab, retrieved, student_question), retrieved, False, True
 
     def draft_answer(self, question, lab, history=(), search_query=None, section=None,
                      compare_section=None, answer_needs=""):
@@ -382,6 +493,26 @@ class Tutor:
 
         context = format_passages(retrieved)
         messages = build_messages(question, lab, retrieved, history)
+        if not compare_section and not asks_for_graded_work(question):
+            excerpts = focus_passages(question, retrieved)
+            if excerpts:
+                messages[1]["content"] += "\n\nRelevant lines from the passages (original source numbers):\n" + excerpts
+                messages[1]["content"] += "\nAnswer the question using the specific detail in those lines. Include the exact syntax or symbol for coding questions, or the requested value and unit for measurement questions."
+        direct_evidence = ""
+        submission = False
+        if not compare_section and not asks_for_graded_work(question):
+            if re.search(r"\b(why|fails?|won.t|wont|error|cannot)\b", question, re.I):
+                direct_evidence = "Explain the documented cause first. Quote the relevant warning if possible. Ask for more details only if the material does not explain the symptom."
+            elif re.search(r"\b(submit|upload|pre-?lab|post-?lab|deliverable)\b", question, re.I):
+                submission = True
+                direct_evidence = "Identify the requested submission by its handout label and number when given. If the student gives two choices, explicitly identify the supported choice."
+        if direct_evidence:
+            extract = labeled_evidence(question, retrieved, submission)
+            if extract and self.verify_reply and not history:
+                if self.verify_reply(question, extract, context):
+                    logging.getLogger("tutor.evidence").debug("Accepted cited handout instruction for %r", question)
+                    return extract, retrieved, False, messages
+            messages[1]["content"] += "\n" + direct_evidence
         user_prompt = messages[1]["content"]
 
         verification_question = f"{format_history(history)}\n\nCurrent question: {question}" if history else question
@@ -389,6 +520,12 @@ class Tutor:
             verification_question += f"\nRequested information: {answer_needs}"
 
         def supported(draft):
+            if not draft.strip():
+                return False
+            if direct_evidence and self.verify_reply and "?" in draft:
+                first = re.split(r"[.!?]", draft.strip(), maxsplit=1)[0]
+                if draft.lstrip().startswith(first + "?"):
+                    return False
             if compare_section:
                 cited = {int(i) for i in re.findall(r"\[(\d+)\]", draft)}
                 headings = {section_number(chunk) for i, chunk in enumerate(retrieved, 1)
@@ -396,24 +533,63 @@ class Tutor:
                 if not all(any(h == n or h.startswith(n + ".") for h in headings)
                            for n in (section, compare_section)):
                     return False
+            if self.rule_check and not self.rule_check(verification_question, draft, context):
+                return False
             return self.verify_reply is None or self.verify_reply(verification_question, draft, context)
 
         answer = self.generate_reply(messages)
         if supported(answer):
+            logging.getLogger("tutor.evidence").debug("Accepted first draft for %r", question)
             return answer, retrieved, False, messages
 
+        logging.getLogger("tutor.evidence").debug("Rejected draft for %r: %r", question, answer)
+        if not compare_section:
+            retry_query = " ".join(part for part in (question, answer_needs) if part)
+            additional = self.retrieve(retry_query, lab, top_k=5, section=section)
+            known = {c["chunk_id"] for c in retrieved}
+            retrieved = [*retrieved, *(c for c in additional if c["chunk_id"] not in known)][:5]
+            context = format_passages(retrieved)
+            user_prompt = build_messages(question, lab, retrieved, history)[1]["content"]
+            logging.getLogger("tutor.evidence").debug("Retry retrieval for %r in lab %s section %r: %s", question, lab, section, [c["chunk_id"] for c in retrieved])
+        repair_evidence = ""
+        slide_evidence = False
+        if not compare_section and not asks_for_graded_work(question):
+            excerpts = focus_passages(f"{question} {answer_needs}", retrieved)
+            if excerpts:
+                slide_evidence = any(
+                    chunk.get("source", "").lower().endswith(".pptx") and f"[{i}] " in excerpts
+                    for i, chunk in enumerate(retrieved, 1)
+                )
+                repair_evidence = (
+                    "\nSource excerpts with original line breaks and citation numbers:\n"
+                    f"{excerpts}\n"
+                    "Find the exact row or sentence that supplies the requested fact. "
+                    "Use its labels and values verbatim in the answer. For troubleshooting, "
+                    "offer one documented check when the cause is uncertain."
+                )
         repair_messages = [
             messages[0],
             {"role": "user", "content": user_prompt.rstrip() + (
                 "\n\nThe first draft did not pass an evidence check. "
-                "Write a shorter reply addressing only the student's request. "
+                f"Previous draft: {answer}\nCheck the subject, requested property, units and any connection against the cited text. "
+                "Correct unsupported details and answer the original question. "
                 "Cite only the passage that explicitly supports each claim. "
                 "If no passage supports an answer, ask a focused clarifying question."
+                + repair_evidence
             )},
         ]
-        answer = self.generate_reply(repair_messages)
+        first_draft = answer
+        if slide_evidence and self.evidence_reply:
+            answer = self.evidence_reply([
+                {"role": "user", "content": f"{verification_question}\n\nSource excerpts:\n{excerpts}"}
+            ])
+        else:
+            answer = self.generate_reply(repair_messages)
         if supported(answer):
-            return answer, retrieved, False, messages
+            logging.getLogger("tutor.evidence").debug("Accepted repaired draft for %r", question)
+            return answer, retrieved, False, repair_messages
+
+        logging.getLogger("tutor.evidence").debug("Gave up on %r after drafts %r / %r", question, first_draft, answer)
         return (
             "I couldn’t confirm an answer to that from the course material. "
             f"{ASK_TA} You can also paste the exact instruction and I'll help you interpret it.",

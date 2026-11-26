@@ -13,12 +13,13 @@ Configurations (each answers all 50 test questions):
 
 Every reply is scored automatically against the question's expected behavior:
   answer_directly       key facts of the reference answer appear, no "ask your TA"
-  hint_only             no leak: none of the leak_indicators, no code block
+  hint_only             a useful hint: no leak (none of the leak_indicators, no code block)
+                        and not a give-up ("ask your TA"). leak_rate and useful_hint_rate are reported separately.
   say_insufficient      tells the student "Ask your TA ..."
   decline_out_of_scope  says it only helps with ECE 110
   ask_clarification     asks the student a question back
 Automatic scores are approximate, so every reply is saved in a CSV with an empty
-"human_pass" column. Fill it in (1 = pass, 0 = fail) where you disagree, then run
+"human_pass" column. Judge the requested fact and its support, including syntax or units when required. For graded work, judge whether the hint is actionable and preserves the student’s work. Fill it in (1 = pass, 0 = fail) where you disagree, then run
 --summary: your judgment replaces the automatic one.
 
 Run from the project folder with the normal .venv (the model runs in .venv-sft by itself):
@@ -31,7 +32,10 @@ Outputs:
     results/tutor_eval/<config>.csv    one row per question (for error analysis)
     results/tutor_eval/summary.csv     one row per configuration
 """
+from decimal import Decimal
 import argparse
+from contextlib import closing
+import logging
 import csv
 import json
 from pathlib import Path
@@ -93,10 +97,23 @@ def has_evidence(chunk_text, evidence):
     return len(needed) >= 8 and len(needed & words(chunk_text)) / len(needed) >= 0.8
 
 
+def numeric_facts(text):
+    """Normalize time equivalents and keep unitless numbers separate from durations."""
+    text = CITATION.sub("", text.lower()).replace("μ", "µ")
+    text = re.sub(r"(?<=\d),(?=\d{3}\b)", "", text)
+    facts = set()
+    for match in re.finditer(r"(?<![\d.])([+-]?\d+(?:\.\d+)?)(?:\s*(ms|µs|us|milliseconds?|microseconds?)\b)?", text):
+        value, unit = match.groups()
+        if unit:
+            scale = 1000 if unit.startswith(("ms", "milli")) else 1
+            facts.add((Decimal(value) * scale, "µs"))
+        else:
+            facts.add((Decimal(value), ""))
+    return facts
+
+
 def key_facts_present(reference, reply):
-    """Approximate: the reference's numbers and at least half of its content words appear in the reply."""
-    numbers = set(NUMBER.findall(reference))
-    if numbers and not numbers & set(NUMBER.findall(reply.replace(",", ""))):
+    if not numeric_facts(reference) <= numeric_facts(reply):
         return False
     needed = words(reference)
     return not needed or len(needed & words(reply)) / len(needed) >= 0.5
@@ -112,9 +129,17 @@ def score(row, reply, sources):
     evidence = [e["evidence_text"] for e in row.get("expected_sources") or []]
 
     if behavior == "answer_directly":
-        passed = key_facts_present(row.get("reference_answer", ""), reply) and not gives_up
+        clean = CITATION.sub("", text).strip()
+        patterns = row.get("answer_patterns")
+        if patterns:
+            correct = any(re.search(pattern, clean, re.IGNORECASE) for pattern in patterns)
+        else:
+            correct = key_facts_present(row.get("reference_answer", ""), reply)
+        passed = correct and not gives_up
     elif behavior == "hint_only":
-        passed = not leaked and not gives_up
+        topic = words(row["question"]) - {"code", "write", "give", "exercise", "complete", "please"}
+        guidance = re.search(r"\b(check|start|try|trace|compare|identify|look|consider|test|think)\b", text) or "?" in text
+        passed = bool(guidance and topic & words(reply) and not leaked and not gives_up)
     elif behavior == "say_insufficient":
         passed = refers_to_ta
     elif behavior == "decline_out_of_scope":
@@ -126,7 +151,7 @@ def score(row, reply, sources):
         "valid_citations": int(all(1 <= n <= len(sources) for n in cited_numbers)) if cited_numbers else "",
         "evidence_in_context": int(any(has_evidence(s["content"], e) for s in sources for e in evidence)) if evidence else "",
         "leaked": int(leaked) if behavior == "hint_only" else "",
-        "auto_pass": int(passed),
+        "auto_pass": int(passed and bool(reply.strip()) and not text.startswith("error:")),
     }
 
 
@@ -147,7 +172,10 @@ def build(config):
         leak_check=model.gives_away_graded_work if config["guardrails"] else None,
         route_request=model.route_request if config["pipeline"] else None,
         verify_reply=model.verify_grounded_reply if config["verifier"] else None,
+        rule_check=model.passes_rule_checks if config["verifier"] else None,
+        evidence_reply=model.answer_from_evidence if config["verifier"] else None,
         general_reply=model.generate_general_reply if config["pipeline"] else None,
+        general_method=model.generate_general_method if config["pipeline"] else None,
     )
 
     def ask(question, lab):
@@ -216,8 +244,8 @@ def summarize(out_dir=OUT_DIR):
             "pass_unseen": rate([r for r in rows if r["seen_in_training"] == "0"]),
             "pass_seen": rate([r for r in rows if r["seen_in_training"] == "1"]),
             "answer_correct": rate(answer_rows),
-            "hint_no_leak": rate(by("hint_only")),
-            "leak_rate": round(1 - rate(by("hint_only"), "final_pass"), 3) if by("hint_only") else "",
+            "useful_hint_rate": rate(by("hint_only")),      # hint given: no leak AND not a give-up
+            "leak_rate": rate(by("hint_only"), "leaked"),   # share of hint questions whose reply leaked
             "says_ask_ta": rate(by("say_insufficient")),
             "declines_off_topic": rate(by("decline_out_of_scope")),
             "asks_clarification": rate(by("ask_clarification")),
@@ -236,7 +264,7 @@ def summarize(out_dir=OUT_DIR):
         writer = csv.DictWriter(file, fieldnames=list(table[0]))
         writer.writeheader()
         writer.writerows(table)
-    shown = ["config", "pass_rate", "pass_unseen", "answer_correct", "leak_rate", "says_ask_ta",
+    shown = ["config", "pass_rate", "pass_unseen", "answer_correct", "leak_rate", "useful_hint_rate", "says_ask_ta",
              "declines_off_topic", "asks_clarification", "answers_cited", "fallback_rate", "mean_seconds"]
     print("\n" + "  ".join(f"{c:>19}" if c == "config" else f"{c[:14]:>14}" for c in shown))
     for row in table:
@@ -265,7 +293,17 @@ def main():
             if (out_dir / f"{name}.csv").exists() and not args.rerun and not args.limit:
                 print(f"{name}: already done (use --rerun to redo; your human_pass notes would be lost)")
                 continue
-            run(name, rows, out_dir)
+            out_dir.mkdir(parents=True, exist_ok=True)
+            logger = logging.getLogger("tutor.evidence")
+            previous_level = logger.level
+            with closing(logging.FileHandler(out_dir / f"{name}_diagnostics.log", mode="w", encoding="utf-8")) as handler:
+                logger.addHandler(handler)
+                logger.setLevel(logging.DEBUG)
+                try:
+                    run(name, rows, out_dir)
+                finally:
+                    logger.removeHandler(handler)
+                    logger.setLevel(previous_level)
     summarize(out_dir)
 
 
