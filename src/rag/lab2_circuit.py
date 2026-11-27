@@ -25,6 +25,8 @@ STUDENT_VALUE = re.compile(
     re.IGNORECASE,
 )
 UNIT_SCALE = {"a": 1.0, "ma": 1e-3, "µa": 1e-6, "ua": 1e-6, "v": 1.0, "mv": 1e-3}
+ALLOWED_UNITS = {"i": {"a", "ma", "µa", "ua"}, "v": {"v", "mv"}}
+UNIT_LABELS = {"i": "A, mA, or µA", "v": "V or mV"}
 CIRCUIT_TOPIC = re.compile(r"\b(?:kvl|kcl|kirchhoff\w*|figure\s*5)\b", re.IGNORECASE)
 
 FORMAT_HELP = (
@@ -87,7 +89,10 @@ def check_figure_five(question):
             if kind == "i":
                 return f"What unit is i{label} in (A or mA)? " + FORMAT_HELP
             unit = "V"
-        answers[f"{kind}{label}"] = float(number) * UNIT_SCALE[unit.lower()]
+        unit = unit.lower().replace("μ", "µ")
+        if unit not in ALLOWED_UNITS[kind]:
+            return f"Use {UNIT_LABELS[kind]} for {kind}{label}. The unit you supplied measures a different quantity."
+        answers[f"{kind}{label}"] = float(number) * UNIT_SCALE[unit]
     if not answers:
         return (
             "Calculate the expected currents and voltage drops for your resistors first. "

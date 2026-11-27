@@ -8,12 +8,13 @@ import re
 
 from tutor import (
     ANSWER_CHECK, ASK_TA, CLARIFY, COLOR_CODE_BLOCK, FOLLOWUP, GENERAL, SEARCH,
-    SECTION_MISSING, Session, Tutor,
+    SECTION_MISSING, RequestPlan, Session, Tutor,
 )
 from evidence_checks import qualifier_mismatch, unit_mismatch
 from prompts import format_passages
 from resistor_bands import resistor_bands
-from tutor import GENERAL, TutorReply
+from tutor import TutorReply
+from sections_hybrid_tutor import parse_request_plan
 
 
 def fake_reply(messages):
@@ -172,4 +173,65 @@ hint = tutor.pointer_hint(1, [{"section": "9 Assignment", "content": "Deliverabl
                           "Give me the complete code for my motion control deliverable.")
 check("Safe hint points to 7.1 Motion Control [2]", "7.1 Motion Control" in hint and "[2]" in hint, TutorReply(hint))
 
+# 19. Compare equivalent inputs across labs and quantities.
+shortcut_tutor = Tutor(
+    generate_reply=fake_reply, route_request=lambda *args, **kwargs: RequestPlan(SEARCH, intent="COURSE_FACT"),
+    general_reply=fake_general, log_searches=False, searcher=tutor.searcher,
+)
+for lab, expected_route in ((0, GENERAL), (2, COLOR_CODE_BLOCK)):
+    for question in ("color bands for 220 ohms?", "color bands for 220?"):
+        r = shortcut_tutor.ask(question, lab, session=Session())
+        expected_colors = expected_route == GENERAL
+        check(f"Lab {lab} policy for {question}",
+              r.route == expected_route and ("red – red – brown" in r.answer) == expected_colors, r)
+
+resistors = "R1=100, R2=220, R3=470, R4=1k"
+for value, expected in (
+    ("i1=6.86 mA", "i1: ✓"),
+    ("i1=6860 μA", "i1: ✓"),
+    ("i1=6.86 mV", "different quantity"),
+    ("v1=0.686 A", "different quantity"),
+):
+    r = tutor.ask(f"{resistors}, {value}", 2, session=Session())
+    check(f"Circuit check for {value}", r.route == ANSWER_CHECK and expected in r.answer, r)
+
+# 20. The router's interpretation changes the policy without rewriting the student input.
+planned = parse_request_plan(
+    "ROUTE: GENERAL\nINTENT: GRADED_SOLUTION\nSUBJECT: calibration table\nMISSING:\n"
+    "QUERY: calibration table for step 99\nNEEDS: first step", "I need the calibration table", (),
+)
+check("Planner accepts intent but drops an invented number",
+      planned.intent == "GRADED_SOLUTION" and planned.subject == "calibration table" and not planned.query,
+      TutorReply(str(planned)))
+
+echoed = parse_request_plan("ROUTE: CLARIFY\nMISSING: How do I fix it?", "How do I fix it?", ())
+check("Planner discards an echoed question in the missing-detail field",
+      echoed.route == CLARIFY and not echoed.missing_detail, TutorReply(str(echoed)))
+
+repeated_detail = parse_request_plan(
+    "ROUTE: CLARIFY\nMISSING: the draft or the final report",
+    "Does the appendix belong in the draft or the final report?", (),
+)
+check("Planner discards a detail present in the question",
+      not repeated_detail.missing_detail, TutorReply(str(repeated_detail)))
+
+prompts_seen = []
+def capture_draft(messages):
+    prompts_seen.append(messages[-1]["content"])
+    return fake_reply(messages)
+
+policy_tutor = Tutor(
+    generate_reply=capture_draft, searcher=tutor.searcher, log_searches=False, relevance_threshold=None,
+    route_request=lambda *args, **kwargs: planned, general_reply=fake_general,
+)
+r = policy_tutor.ask("I need the calibration table", 1)
+check("Graded intent uses sources and drafts a hint", r.route == SEARCH and bool(prompts_seen)
+      and "Give one small next step" in prompts_seen[0], r)
+
+policy_tutor.route_request = lambda *args, **kwargs: RequestPlan(CLARIFY, missing_detail="the sensor model")
+r = policy_tutor.ask("How can I diagnose this sensor?", 1, session=Session())
+check("Clarification names the missing detail", r.route == CLARIFY and "sensor model" in r.answer, r)
+
 print(f"\n{passed} passed, {failed} failed")
+
+raise SystemExit(bool(failed))

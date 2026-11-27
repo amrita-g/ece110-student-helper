@@ -21,29 +21,37 @@ COLOR_CODE_HINT = (
 RESISTANCE = re.compile(r"(?<!\w)(\d+(?:\.\d+)?)\s*(k|mega|m(?![a-z]))?\s*(?:[ΩΩ]|ohms?)\b", re.IGNORECASE)
 
 
+COLOR_TERMS = re.compile(r"\b(?:colou?rs?|bands?)\b", re.IGNORECASE)
+RESISTOR_TERMS = re.compile(r"\bresistors?\b|\bohms?\b|[ΩΩ]|\d\s*k\b", re.IGNORECASE)
+BAND_TERMS = re.compile(r"\b(?:bands?|colou?r[ -]+codes?|colou?rs\s+(?:for|of))\b", re.IGNORECASE)
+
+
+def resistance_input(question):
+    """Read an explicit resistance or a single bare number with implied ohms."""
+    values = list(RESISTANCE.finditer(question))
+    if values:
+        return values[0].groups() if len(values) == 1 else None
+    text = re.sub(r"\b\d+\s*[- ]?bands?\b|\d+(?:\.\d+)?\s*%", "", question, flags=re.IGNORECASE)
+    bare = re.findall(r"(?<![\w.])(\d+(?:\.\d+)?)(?![\w.]|\s*(?:[kKmMμµ]\b|[ΩΩ]))", text)
+    return (bare[0], None) if len(bare) == 1 else None
+
+
 def color_code_request(question):
-    """True when the student asks about resistor color bands."""
-    return bool(re.search(r"\b(?:colou?rs?|bands?)\b", question, re.IGNORECASE)) and bool(
-        re.search(r"\bresistors?\b|\bohms?\b|[ΩΩ]|\d\s*k\b", question, re.IGNORECASE)
+    """Recognize the same resistor-band requests for both policy and conversion."""
+    return bool(COLOR_TERMS.search(question)) and (
+        bool(RESISTOR_TERMS.search(question))
+        or (bool(BAND_TERMS.search(question)) and resistance_input(question) is not None)
     )
 
 
 def resistor_bands(question):
-    if not re.search(r"\b(?:colou?rs?|bands?)\b", question, re.IGNORECASE):
+    if not color_code_request(question):
         return None
-    values = list(RESISTANCE.finditer(question))
-    assumed_ohms = not values
-    if assumed_ohms:
-        # Ignore band counts and tolerance percentages when reading a bare value.
-        text = re.sub(r"\b\d+\s*[- ]?bands?\b|\d+(?:\.\d+)?\s*%", "", question, flags=re.IGNORECASE)
-        bare = re.findall(r"(?<![\w.])(\d+(?:\.\d+)?)(?![\w.]|\s*(?:[kKmMμµ]\b|[ΩΩ]))", text, flags=re.IGNORECASE)
-        if len(bare) != 1:
-            return None
-        number, scale = bare[0], None
-    else:
-        if len(values) != 1:
-            return None
-        number, scale = values[0].groups()
+    resistance = resistance_input(question)
+    if resistance is None:
+        return None
+    number, scale = resistance
+    assumed_ohms = not RESISTANCE.search(question)
     factor = Decimal("0.001") if scale == "m" else {
         "": 1, "k": 1000, "m": 1000000, "mega": 1000000,
     }[(scale or "").lower()]

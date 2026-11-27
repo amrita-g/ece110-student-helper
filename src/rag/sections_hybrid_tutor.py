@@ -9,10 +9,10 @@ import subprocess
 import threading
 
 from rag_chat_version2 import main
-from tutor import ASK_TA, Tutor, format_history
+from tutor import ASK_TA, REQUEST_INTENTS, RequestPlan, Tutor, format_history
 from evidence_checks import qualifier_mismatch, unit_mismatch
 from prompts import PARENTHETICAL_TERMS
-from guardrails import has_code
+from guardrails import asks_for_graded_work, has_code
 from resistor_bands import COLOR_CODE_HINT, COLOR_CODES_GRADED_IN_LABS, color_code_request, resistor_bands
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -216,25 +216,47 @@ OK: hints, a first step, guiding questions, pointers to the handout, or facts qu
 def parse_request_plan(response, question, history):
     lines = [line.strip() for line in response.splitlines() if line.strip()]
     first = lines[0].removeprefix("ROUTE:").strip().rstrip(".").upper() if lines else ""
-    if first not in {"SEARCH", "FOLLOWUP", "GENERAL"} or (first == "FOLLOWUP" and not history):
-        return "CLARIFY", "", ""
+    if first not in {"SEARCH", "FOLLOWUP", "GENERAL", "CLARIFY"}:
+        return RequestPlan("CLARIFY")
 
     fields = {}
     for line in lines[1:]:
         key, sep, value = line.partition(":")
-        if sep and key in {"QUERY", "NEEDS"}:
-            fields[key] = value.strip()[:300]
+        if sep and key.upper() in {"QUERY", "NEEDS", "INTENT", "SUBJECT", "MISSING"}:
+            fields[key.upper()] = value.strip()[:300]
 
     query = fields.get("QUERY", "")
     unresolved = re.compile(r"(?:^|\s)(?:for|with|on|in|about|to)\s+(?:this|that|it|them|these|those)(?:\s+(?:one|part|thing))?[?.!]*$", re.IGNORECASE)
-    if not history and unresolved.search(question.strip()) and unresolved.search((query or question).strip()):
-        return "CLARIFY", "", ""
+    if not history and (first == "FOLLOWUP" or (
+            unresolved.search(question.strip()) and unresolved.search((query or question).strip()))):
+        first = "CLARIFY"
+
     original_numbers = set(re.findall(r"\d+(?:\.\d+)?", question))
     context_numbers = set(re.findall(r"\d+(?:\.\d+)?", "\n".join(q for q, _ in history)))
     query_numbers = set(re.findall(r"\d+(?:\.\d+)?", query))
-    if not original_numbers <= query_numbers <= original_numbers | context_numbers:
+    if not original_numbers <= query_numbers <= original_numbers | context_numbers or first == "CLARIFY":
         query = ""
-    return first, query, fields.get("NEEDS", "")
+    intent = fields.get("INTENT", "").upper()
+    if intent not in REQUEST_INTENTS:
+        if asks_for_graded_work(question):
+            intent = "GRADED_SOLUTION"
+        elif first == "GENERAL":
+            intent = "CONCEPT"
+        else:
+            intent = "UNKNOWN"
+    missing_detail = fields.get("MISSING", "").rstrip(".")
+    question_words = " ".join(re.findall(r"\w+", question.casefold()))
+    detail_words = " ".join(re.findall(r"\w+", missing_detail.casefold()))
+    already_supplied = bool(detail_words) and f" {detail_words} " in f" {question_words} "
+    if (first != "CLARIFY" or "?" in missing_detail or already_supplied
+            or missing_detail.lower() in {"none", "n/a", "unknown"}):
+        missing_detail = ""
+    return RequestPlan(
+        route=first, query=query, answer_needs=fields.get("NEEDS", ""),
+        intent=intent,
+        subject=fields.get("SUBJECT", ""),
+        missing_detail=missing_detail,
+    )
 
 
 def route_request(question, lab, history=(), active_section=None):

@@ -100,6 +100,20 @@ def coverage(question, chunks):
 
 
 
+REQUEST_INTENTS = {"CONCEPT", "COURSE_FACT", "CHECK_WORK", "GRADED_SOLUTION", "UNKNOWN"}
+
+
+@dataclass(frozen=True)
+class RequestPlan:
+    """What the student needs, independent of the retrieval route."""
+    route: str
+    query: str = ""
+    answer_needs: str = ""
+    intent: str = "UNKNOWN"
+    subject: str = ""
+    missing_detail: str = ""
+
+
 @dataclass
 class TutorReply:
     answer: str
@@ -288,8 +302,9 @@ class Tutor:
         def remember(asked, reply):
             memory[lab] = [*history, (asked, reply)][-MEMORY_TURNS:]
 
+        band_question = color_code_request(question)
         # Lab 2: resistor color codes are graded pre-lab work, so give a hint instead
-        if lab in COLOR_CODES_GRADED_IN_LABS and color_code_request(question):
+        if lab in COLOR_CODES_GRADED_IN_LABS and band_question:
             remember(question, COLOR_CODE_HINT)
             return TutorReply(COLOR_CODE_HINT, route=COLOR_CODE_BLOCK)
 
@@ -330,6 +345,9 @@ class Tutor:
 
         planned_query = ""
         answer_needs = ""
+        intent = "UNKNOWN"
+        missing_detail = ""
+        graded_request = asks_for_graded_work(question)
         if section:
             route = FOLLOWUP if history and (section_followup or compare_section) else SEARCH
         elif active_section and history and continues_topic(question, history):
@@ -342,20 +360,38 @@ class Tutor:
                 remember(question, reply)
                 return TutorReply(reply, route=OFF_TOPIC)
             decision = self.route_request(question, lab, history, active_section=active_section) if self.route_request else SEARCH
-            if isinstance(decision, tuple):
+            if isinstance(decision, RequestPlan):
+                route = decision.route
+                planned_query = decision.query
+                answer_needs = decision.answer_needs
+                intent = decision.intent
+                missing_detail = decision.missing_detail
+                graded_request = graded_request or intent == "GRADED_SOLUTION"
+                logging.getLogger("tutor.evidence").debug(
+                    "Request plan for %r: intent=%s subject=%r missing=%r",
+                    question, intent, decision.subject, missing_detail,
+                )
+            elif isinstance(decision, tuple):
                 route, planned_query, answer_needs = decision
             else:
                 route = decision
-            if route == CLARIFY and len(question.split()) > 6 and not VAGUE.search(question):
+            if route == CLARIFY and (graded_request or (
+                    len(question.split()) > 6 and not VAGUE.search(question))):
                 route = SEARCH   # a specific question: answer it from the material instead of asking back
 
         hardware_placement = bool(HARDWARE_PLACEMENT.search(question))
+        standalone_bands = (band_question and self.general_reply is not None and not section
+                            and not pending and not hardware_placement and not COURSE_WORK.search(question)
+                            and not graded_request and resistor_bands(question) is not None)
+        if standalone_bands:
+            route = GENERAL
         if route == GENERAL and self.general_reply is not None:
             # Explicit references to course work still use the manual, and so do course terms the manuals
             # explain ("what is a sketch?", "what is counter?"). Resistor color codes stay general.
-            band_question = color_code_request(question) or resistor_bands(question)
-            if hardware_placement or COURSE_WORK.search(question) or (not band_question and self.material_matches(question, lab)
-                                                and coverage(question, self.retrieve(question, lab)) == 1.0):
+            needs_course_context = graded_request or (not standalone_bands and intent in {"COURSE_FACT", "CHECK_WORK"})
+            if (needs_course_context or hardware_placement or COURSE_WORK.search(question)
+                    or (not band_question and self.material_matches(question, lab)
+                        and coverage(question, self.retrieve(question, lab)) == 1.0)):
                 route = SEARCH
                 planned_query = planned_query or question
             else:
@@ -364,13 +400,10 @@ class Tutor:
                     route = SEARCH
                     planned_query = question
                 else:
-                    guarded = self.leaks(question, reply)
-                    if guarded:   # general answers have no passages, so go straight to the safe hint
-                        reply = safe_hint(lab, [])
                     remember(question, reply)
                     session.active_sections.pop(lab, None)
                     session.pending_clarifications.discard(lab)
-                    return TutorReply(reply, route=GENERAL, guarded=guarded)
+                    return TutorReply(reply, route=GENERAL)
 
         if route == CLARIFY:
             reply = (
@@ -383,6 +416,8 @@ class Tutor:
                     "What’s the section title or number in the handout? "
                     "You can also paste the first line of the exercise."
                 )
+            if missing_detail:
+                reply = f"Could you clarify {missing_detail.rstrip('.?!')}?"
             remember(question, reply)
             session.pending_clarifications.add(lab)
             return TutorReply(reply, route=CLARIFY)
@@ -423,23 +458,25 @@ class Tutor:
         if self.relevance_threshold is not None and route == SEARCH and not section and not pending:
             score = self.searcher.relevance(search_query or answer_question, lab)
             if score < self.relevance_threshold:
-                reply = f"I couldn’t find this in the course material for Lab {lab} or earlier. {ASK_TA}"
+                reply = (safe_hint(lab, []) if graded_request
+                         else f"I couldn’t find this in the course material for Lab {lab} or earlier. {ASK_TA}")
                 remember(question, reply)
                 session.active_sections.pop(lab, None)
-                return TutorReply(reply, route=NOT_COVERED, fallback=True)
+                return TutorReply(reply, route=NOT_COVERED, fallback=not graded_request, guarded=graded_request)
 
         answer, sources, fallback, guarded = self.generate_answer(
             answer_question, lab,
             history=history if route == FOLLOWUP or pending else (),
             search_query=search_query, section=section,
             compare_section=compare_section, answer_needs=answer_needs, student_question=question,
+            graded_request=graded_request,
         )
         if (fallback and self.general_method and route == SEARCH and not section
                 and not compare_section and not pending and not hardware_placement
                 and not COURSE_WORK.search(question)
-                and not asks_for_graded_work(question)):
+                and not graded_request):
             method = self.general_method(question)
-            if method and not self.leaks(question, method):
+            if method:
                 logging.getLogger("tutor.evidence").debug("Answered with a general method for %r", question)
                 answer, sources, route, fallback = method, [], GENERAL, False
                 session.active_sections.pop(lab, None)
@@ -456,31 +493,33 @@ class Tutor:
             remember(answer_question, answer)
         return TutorReply(answer, sources, route, fallback, guarded=guarded)
 
-    def leaks(self, student_question, draft):
-        """Guardrail 2: only for requests for graded work, and only if the leak check is on."""
-        return bool(self.leak_check) and asks_for_graded_work(student_question) and self.leak_check(student_question, draft)
+    def leaks(self, student_question, draft, graded_request):
+        """Check for leaked work after the request has been classified."""
+        return bool(graded_request and self.leak_check and self.leak_check(student_question, draft))
 
     def generate_answer(self, question, lab, history=(), search_query=None, section=None,
-                        compare_section=None, answer_needs="", student_question=None):
-        """Draft an answer from the material, then apply the leak guardrail.
-        Returns (answer, sources, fallback, guarded)."""
-        answer, retrieved, fallback, messages = self.draft_answer(
-            question, lab, history, search_query, section, compare_section, answer_needs)
+                        compare_section=None, answer_needs="", student_question=None, graded_request=None):
+        """Draft an answer from the material, then apply the leak guardrail."""
         student_question = student_question or question
-        if fallback and asks_for_graded_work(student_question):
-            return self.pointer_hint(lab, retrieved, student_question), retrieved, False, True   # a hint, not "ask your TA"
-        if fallback or not self.leaks(student_question, answer):
+        if graded_request is None:
+            graded_request = asks_for_graded_work(student_question)
+        answer, retrieved, fallback, messages = self.draft_answer(
+            question, lab, history, search_query, section, compare_section, answer_needs, graded_request)
+        if fallback and graded_request:
+            return self.pointer_hint(lab, retrieved, student_question), retrieved, False, True
+        if fallback or not self.leaks(student_question, answer, graded_request):
             return answer, retrieved, fallback, False
-        # The draft gave graded work away: rewrite it once as a hint, else use a safe hint.
         rewrite = self.generate_reply([messages[0], {"role": "user", "content": messages[1]["content"] + LEAK_FIX}])
-        if (not self.leaks(student_question, rewrite) and
+        if (not self.leaks(student_question, rewrite, graded_request) and
                 (self.verify_reply is None or self.verify_reply(question, rewrite, format_passages(retrieved)))):
             return rewrite, retrieved, False, True
         return self.pointer_hint(lab, retrieved, student_question), retrieved, False, True
 
     def draft_answer(self, question, lab, history=(), search_query=None, section=None,
-                     compare_section=None, answer_needs=""):
-        """Retrieve, draft, check the draft, and repair it once. Returns (answer, sources, fallback, messages)."""
+                     compare_section=None, answer_needs="", graded_request=None):
+        """Retrieve evidence, draft, verify, and repair once."""
+        if graded_request is None:
+            graded_request = asks_for_graded_work(question)
         if compare_section:
             primary = self.retrieve(search_query or question, lab, top_k=2, section=section)
             prior = self.retrieve(search_query or question, lab, top_k=2, section=compare_section)
@@ -493,14 +532,16 @@ class Tutor:
 
         context = format_passages(retrieved)
         messages = build_messages(question, lab, retrieved, history)
-        if not compare_section and not asks_for_graded_work(question):
+        if graded_request:
+            messages[1]["content"] += LEAK_FIX
+        if not compare_section and not graded_request:
             excerpts = focus_passages(question, retrieved)
             if excerpts:
                 messages[1]["content"] += "\n\nRelevant lines from the passages (original source numbers):\n" + excerpts
                 messages[1]["content"] += "\nAnswer the question using the specific detail in those lines. Include the exact syntax or symbol for coding questions, or the requested value and unit for measurement questions."
         direct_evidence = ""
         submission = False
-        if not compare_section and not asks_for_graded_work(question):
+        if not compare_section and not graded_request:
             if re.search(r"\b(why|fails?|won.t|wont|error|cannot)\b", question, re.I):
                 direct_evidence = "Explain the documented cause first. Quote the relevant warning if possible. Ask for more details only if the material does not explain the symptom."
             elif re.search(r"\b(submit|upload|pre-?lab|post-?lab|deliverable)\b", question, re.I):
@@ -516,6 +557,8 @@ class Tutor:
         user_prompt = messages[1]["content"]
 
         verification_question = f"{format_history(history)}\n\nCurrent question: {question}" if history else question
+        if graded_request:
+            verification_question += "\nTreat this as a request for a guiding hint on graded work."
         if answer_needs:
             verification_question += f"\nRequested information: {answer_needs}"
 
@@ -550,10 +593,12 @@ class Tutor:
             retrieved = [*retrieved, *(c for c in additional if c["chunk_id"] not in known)][:5]
             context = format_passages(retrieved)
             user_prompt = build_messages(question, lab, retrieved, history)[1]["content"]
+            if graded_request:
+                user_prompt += LEAK_FIX
             logging.getLogger("tutor.evidence").debug("Retry retrieval for %r in lab %s section %r: %s", question, lab, section, [c["chunk_id"] for c in retrieved])
         repair_evidence = ""
         slide_evidence = False
-        if not compare_section and not asks_for_graded_work(question):
+        if not compare_section and not graded_request:
             excerpts = focus_passages(f"{question} {answer_needs}", retrieved)
             if excerpts:
                 slide_evidence = any(
