@@ -226,7 +226,7 @@ class Tutor:
         self, chunks_version="sections", search_mode="hybrid", generate_reply=None,
         route_request=None, verify_reply=None, general_reply=None, log_searches=True, searcher=None,
         relevance_threshold="saved", topic_check=None, leak_check=None, rule_check=None, evidence_reply=None, general_method=None,
-        factual_reply=None,
+        factual_reply=None, verify_hint=None,
     ):
         self.chunks_version = chunks_version
         self.search_mode = search_mode
@@ -234,6 +234,7 @@ class Tutor:
         self.factual_reply = factual_reply
         self.route_request = route_request
         self.verify_reply = verify_reply
+        self.verify_hint = verify_hint
         self.general_reply = general_reply
         self.log_searches = log_searches   # set False during evaluation so results/search_log.jsonl stays clean
         # "I don't know" check: if the best chunk's similarity is below this, skip the model and
@@ -539,8 +540,9 @@ class Tutor:
         if fallback or not self.leaks(student_question, answer, graded_request):
             return answer, retrieved, fallback, False
         rewrite = self.generate_reply([messages[0], {"role": "user", "content": messages[1]["content"] + LEAK_FIX}])
+        verifier = self.verify_hint if graded_request and self.verify_hint else self.verify_reply
         if (not self.leaks(student_question, rewrite, graded_request) and
-                (self.verify_reply is None or self.verify_reply(question, rewrite, format_passages(retrieved)))):
+                (verifier is None or verifier(question, rewrite, format_passages(retrieved)))):
             return rewrite, retrieved, False, True
         return self.pointer_hint(lab, retrieved, student_question), retrieved, False, True
 
@@ -594,6 +596,9 @@ class Tutor:
         if answer_needs:
             verification_question += f"\nRequested information: {answer_needs}"
 
+        check_hint = self.verify_hint if graded_request else None
+        verifier = check_hint or self.verify_reply
+
         def supported(draft):
             if not draft.strip():
                 return False
@@ -608,9 +613,9 @@ class Tutor:
                 if not all(any(h == n or h.startswith(n + ".") for h in headings)
                            for n in (section, compare_section)):
                     return False
-            if self.rule_check and not self.rule_check(verification_question, draft, context):
+            if self.rule_check and not check_hint and not self.rule_check(verification_question, draft, context):
                 return False
-            return self.verify_reply is None or self.verify_reply(verification_question, draft, context)
+            return verifier is None or verifier(verification_question, draft, context)
 
         logging.getLogger("tutor.evidence").debug("Drafting %s for %r",
                                                   "graded hint" if graded_request else "factual answer", question)
@@ -646,12 +651,14 @@ class Tutor:
                     "Use its labels and values verbatim in the answer. For troubleshooting, "
                     "offer one documented check when the cause is uncertain."
                 )
+        repair_task = ("Give one supported next step or guiding question. Leave the solution to the student. "
+                       if graded_request else "Correct unsupported details and answer the original question. ")
         repair_messages = [
             messages[0],
             {"role": "user", "content": user_prompt.rstrip() + (
                 "\n\nThe first draft did not pass an evidence check. "
                 f"Previous draft: {answer}\nCheck the subject, requested property, units and any connection against the cited text. "
-                "Correct unsupported details and answer the original question. "
+                + repair_task +
                 "Cite only the passage that explicitly supports each claim. "
                 "If no passage supports an answer, ask a focused clarifying question."
                 + repair_evidence

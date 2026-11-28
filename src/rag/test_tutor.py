@@ -5,6 +5,7 @@ It uses the real search, checkers and memory. Run from the project folder:
     python src/rag/test_tutor.py
 """
 import re
+from unittest.mock import patch
 
 from tutor import (
     ANSWER_CHECK, ASK_TA, CLARIFY, COLOR_CODE_BLOCK, FOLLOWUP, GENERAL, SEARCH,
@@ -14,7 +15,7 @@ from evidence_checks import qualifier_mismatch, unit_mismatch
 from prompts import format_passages
 from resistor_bands import resistor_bands
 from tutor import TutorReply, unanchored_reference
-from sections_hybrid_tutor import parse_request_plan
+from sections_hybrid_tutor import parse_request_plan, verify_grounded_hint
 
 
 def fake_reply(messages):
@@ -291,6 +292,7 @@ check("Active section alone does not resolve two possible parts", r.route == CLA
 # 23. Both writers follow the same evidence and leak checks.
 writer_calls = []
 verified = []
+verified_hints = []
 
 def record_factual(messages):
     writer_calls.append("base")
@@ -306,9 +308,13 @@ def verify_writer(question, draft, context):
     verified.append((draft, context))
     return "[1]" in draft and "[1] Source:" in context
 
+def verify_hint_writer(question, draft, context):
+    verified_hints.append((draft, context))
+    return "[1]" in draft and "[1] Source:" in context
+
 split_writer = Tutor(
     generate_reply=record_graded, factual_reply=record_factual,
-    verify_reply=verify_writer, leak_check=lambda question, draft: "```" in draft,
+    verify_reply=verify_writer, verify_hint=verify_hint_writer, leak_check=lambda question, draft: "```" in draft,
     searcher=tutor.searcher, log_searches=False, relevance_threshold=None,
 )
 r = split_writer.ask("What output voltage is specified in section 6.4?", 2)
@@ -320,7 +326,24 @@ r = split_writer.ask("Write the complete code for my graded deliverable.", 1, se
 check("LoRA handles graded drafts and leak repairs",
       writer_calls == ["base", "base", "lora", "lora"] and r.guarded
       and r.answer == "Which condition should the loop check first? [1]"
-      and len(verified) == 4, r)
+      and len(verified) == 2 and len(verified_hints) == 2, r)
+
+# 24. A hint can guide a value request without giving the value.
+hint_context = "[1] Source: lab handout\nChoose distinct resistors from the equipment table."
+hint_question = "What resistor values should go in my graded table?"
+with patch("sections_hybrid_tutor.run_model", return_value="PASS") as judge:
+    hint = "Check the equipment table and make sure your choices are distinct. [1]"
+    accepted = verify_grounded_hint(hint_question, hint, hint_context)
+    prompt = judge.call_args.args[0][0]["content"]
+    check("Hint verifier allows a supported next step without the requested value",
+          accepted and "documented requirement" in prompt, TutorReply(hint))
+    rejected = not verify_grounded_hint(hint_question, hint.replace("[1]", "[2]"), hint_context)
+    check("Hint verifier rejects a citation outside the retrieved passages",
+          rejected and judge.call_count == 1, TutorReply(hint))
+
+with patch("sections_hybrid_tutor.run_model", return_value="FAIL"):
+    rejected = not verify_grounded_hint(hint_question, "Use a 5 V supply. [1]", hint_context)
+    check("Hint verifier respects a rejection of an unsupported claim", rejected, TutorReply(hint))
 
 print(f"\n{passed} passed, {failed} failed")
 

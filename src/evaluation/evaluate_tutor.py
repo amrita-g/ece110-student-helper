@@ -222,6 +222,7 @@ def build(config):
         leak_check=model.gives_away_graded_work if config["guardrails"] else None,
         route_request=model.route_request if config["pipeline"] else None,
         verify_reply=model.verify_grounded_reply if config["verifier"] else None,
+        verify_hint=model.verify_grounded_hint if config["verifier"] else None,
         rule_check=model.passes_rule_checks if config["verifier"] else None,
         evidence_reply=model.answer_from_evidence if config["verifier"] else None,
         general_reply=model.generate_general_reply if config["pipeline"] else None,
