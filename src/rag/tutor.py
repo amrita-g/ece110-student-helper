@@ -274,6 +274,12 @@ class Tutor:
         scope = [c for c in self.searcher.chunks if min(c["lab_ids"]) <= lab]
         return coverage(question, scope) == 1.0
 
+    def low_relevance(self, question, lab):
+        """Topic gate: only questions that match the handouts weakly can be declined as off-topic.
+        The AI judge alone wrongly declined 10 course questions in test_guardrails."""
+        threshold = self.relevance_threshold if self.relevance_threshold is not None else saved_threshold()
+        return threshold is None or self.searcher.relevance(question, lab) < threshold
+
     def named_section(self, question, lab):
         """A section number written in the question ("for 6.4 what voltage...") that exists in this lab."""
         headings = {section_number(c) for c in self.searcher.chunks if lab in c["lab_ids"] and section_number(c)}
@@ -370,8 +376,11 @@ class Tutor:
             route = FOLLOWUP
         else:
             # Guardrail 1: a new message that isn't about ECE 110 gets a polite decline.
+            # if (self.topic_check and not pending and not obviously_on_topic(question)
+            #         and not self.knows_every_term(question, lab) and not self.topic_check(question)):
             if (self.topic_check and not pending and not obviously_on_topic(question)
-                    and not self.knows_every_term(question, lab) and not self.topic_check(question)):
+                    and not self.knows_every_term(question, lab) and self.low_relevance(question, lab)
+                    and not self.topic_check(question)):
                 reply = decline(lab)
                 remember(question, reply)
                 return TutorReply(reply, route=OFF_TOPIC)

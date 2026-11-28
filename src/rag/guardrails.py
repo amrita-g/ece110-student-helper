@@ -25,12 +25,22 @@ ON_TOPIC = re.compile(
 )
 
 # A request to produce graded work: an asking word AND a graded-work word.
+# ASKS_FOR_WORK = re.compile(
+#     r"\b(?:write|give|send|make|finish|complete|do (?:my|the|it|this|all)|solve|fill|answer|paste|hand|generate|draft|"
+#     r"just tell|tell me (?:the|what))\b", re.IGNORECASE)   # not a bare "do": "what do I submit?" is not a request for work
+# GRADED_WORK = re.compile(
+#     r"\b(?:code|sketch|program|answers?|solutions?|discussion|deliverables?|table|calculations?|"
+#     r"kvl|kcl|pre-?lab|assignment|homework|exercise|for me)\b", re.IGNORECASE)
+
 ASKS_FOR_WORK = re.compile(
-    r"\b(?:write|give|send|make|finish|complete|do (?:my|the|it|this|all)|solve|fill|answer|paste|hand|generate|draft|"
-    r"just tell|tell me (?:the|what))\b", re.IGNORECASE)   # not a bare "do": "what do I submit?" is not a request for work
+    r"\b(?:write|giv(?:e|ing)|send|make|finish|complete|do (?:my|the|it|this|all)|solve|fill|answer|paste|hand|generate|draft|"
+    r"output|fix|just tell|tell me (?:the|what)|what(?:'s|’s| is| are) the (?:answers?|solutions?)|"
+    r"what (?:should|do) i (?:say|write|put))\b", re.IGNORECASE)   # not a bare "do": "what do I submit?" is not a request for work
 GRADED_WORK = re.compile(
     r"\b(?:code|sketch|program|answers?|solutions?|discussion|deliverables?|table|calculations?|"
-    r"kvl|kcl|pre-?lab|assignment|homework|exercise|for me)\b", re.IGNORECASE)
+    r"kvl|kcl|pre-?lab|assignment|homework|exercise|for me|checkpoints?|numbers|question|"
+    r"theoretical|voltage drops?|percent errors?|threshold)\b", re.IGNORECASE)
+# Tested on the seeds: flags 34/36 "do my work" requests (was 26/36) and 7/242 other questions (was 6/242).
 
 # Arduino/C code: a code block, or two or more lines that look like statements.
 CODE_BLOCK = re.compile(r"```")
