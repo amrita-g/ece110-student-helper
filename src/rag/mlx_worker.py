@@ -15,18 +15,18 @@ import json
 import sys
 
 import mlx.core as mx
-from mlx_lm import generate, load
+from mlx_lm import load, stream_generate
 from mlx_lm.sample_utils import make_sampler
 
 MODEL = "Qwen/Qwen3-1.7B-MLX-4bit"
 SEED = 0   # reset before every request, so the same prompt gives the same reply
 
 
-def build_prompt(tokenizer, messages, classify):
+def build_prompt(tokenizer, messages, close_thinking):
     prompt = tokenizer.apply_chat_template(
         messages, tokenize=False, add_generation_prompt=True, enable_thinking=False,
     )
-    if classify and not prompt.rstrip().endswith("</think>"):
+    if close_thinking and not prompt.rstrip().endswith("</think>"):
         if not prompt.rstrip().endswith("<think>"):
             prompt += "<think>\n"
         prompt += "\n</think>\n\n"
@@ -53,16 +53,20 @@ def main():
             classify = request.get("classify", False)
             plan = request.get("plan", False)
             use_base = classify or request.get("base", False)
+            base_draft = use_base and not classify
             model, tokenizer = base if use_base else tuned
-            prompt = build_prompt(tokenizer, request["messages"], classify)
+            prompt = build_prompt(tokenizer, request["messages"], close_thinking=use_base)
             mx.random.seed(SEED)
-            answer = generate(
+            parts = list(stream_generate(
                 model, tokenizer, prompt=prompt,
-                max_tokens=128 if plan else (48 if classify else 300),
+                max_tokens=128 if plan else (48 if classify else (512 if base_draft else 300)),
                 sampler=make_sampler(temp=0 if classify else 0.3),
-            ).strip()
-            if not answer:
-                raise RuntimeError("The adapted model returned an empty reply.")
+            ))
+            answer = "".join(part.text for part in parts).strip()
+            if base_draft and (not parts or parts[-1].finish_reason != "stop"):
+                answer = ""   # Retry or defer through the tutor's normal evidence check.
+            if not answer and not base_draft:
+                raise RuntimeError("The model returned an empty reply.")
             send({"answer": answer})
         except Exception as error:   # report the error and keep serving
             send({"error": f"{type(error).__name__}: {error}"})

@@ -226,10 +226,12 @@ class Tutor:
         self, chunks_version="sections", search_mode="hybrid", generate_reply=None,
         route_request=None, verify_reply=None, general_reply=None, log_searches=True, searcher=None,
         relevance_threshold="saved", topic_check=None, leak_check=None, rule_check=None, evidence_reply=None, general_method=None,
+        factual_reply=None,
     ):
         self.chunks_version = chunks_version
         self.search_mode = search_mode
         self.generate_reply = generate_reply or ollama_reply
+        self.factual_reply = factual_reply
         self.route_request = route_request
         self.verify_reply = verify_reply
         self.general_reply = general_reply
@@ -489,6 +491,8 @@ class Tutor:
                 session.active_sections.pop(lab, None)
                 return TutorReply(reply, route=NOT_COVERED, fallback=not graded_request, guarded=graded_request)
 
+        if route == FOLLOWUP and planned_query:
+            graded_request = graded_request or asks_for_graded_work(planned_query)
         answer, sources, fallback, guarded = self.generate_answer(
             answer_question, lab,
             history=history if route == FOLLOWUP or pending else (),
@@ -545,6 +549,9 @@ class Tutor:
         """Retrieve evidence, draft, verify, and repair once."""
         if graded_request is None:
             graded_request = asks_for_graded_work(question)
+        generate = self.generate_reply
+        if not graded_request and self.factual_reply is not None:
+            generate = self.factual_reply
         if compare_section:
             primary = self.retrieve(search_query or question, lab, top_k=2, section=section)
             prior = self.retrieve(search_query or question, lab, top_k=2, section=compare_section)
@@ -605,7 +612,9 @@ class Tutor:
                 return False
             return self.verify_reply is None or self.verify_reply(verification_question, draft, context)
 
-        answer = self.generate_reply(messages)
+        logging.getLogger("tutor.evidence").debug("Drafting %s for %r",
+                                                  "graded hint" if graded_request else "factual answer", question)
+        answer = generate(messages)
         if supported(answer):
             logging.getLogger("tutor.evidence").debug("Accepted first draft for %r", question)
             return answer, retrieved, False, messages
@@ -654,7 +663,7 @@ class Tutor:
                 {"role": "user", "content": f"{verification_question}\n\nSource excerpts:\n{excerpts}"}
             ])
         else:
-            answer = self.generate_reply(repair_messages)
+            answer = generate(repair_messages)
         if supported(answer):
             logging.getLogger("tutor.evidence").debug("Accepted repaired draft for %r", question)
             return answer, retrieved, False, repair_messages

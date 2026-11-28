@@ -1,11 +1,13 @@
 """Run the ECE 110 tutor with section-based hybrid search and its Socratic adapter."""
 import atexit
+from importlib.util import find_spec
 import json
 import logging
 import re
 from pathlib import Path
 import select
 import subprocess
+import sys
 import threading
 
 from rag_chat_version2 import main
@@ -17,6 +19,8 @@ from resistor_bands import COLOR_CODE_HINT, COLOR_CODES_GRADED_IN_LABS, color_co
 
 ROOT = Path(__file__).resolve().parents[2]
 TRAINING_PYTHON = ROOT / ".venv-sft/bin/python"
+if not TRAINING_PYTHON.is_file() and find_spec("mlx_lm") is not None:
+    TRAINING_PYTHON = Path(sys.executable)
 ADAPTER = ROOT / "models/socratic-lora-v2"              # new adapter (Change 5)
 OLD_ADAPTER = ROOT / "models/socratic-lora-labs-0-3"    # previous adapter, kept for comparison
 RUNNER = Path(__file__).with_name("generate_socratic_mlx.py").resolve()   # old: one process per call
@@ -29,6 +33,20 @@ REPLY_TIMEOUT = 180     # seconds per model call
 def generate_with_adapter(messages):
     # The messages already use the shared prompt from prompts.py (the one the adapter is trained on).
     return run_model(messages)
+
+
+def generate_with_base(messages):
+    """Draft a student-facing factual answer using the base model."""
+    request = {
+        **messages[-1],
+        "content": messages[-1]["content"] + (
+            "\n\nGive the requested fact and its source citation in one to three sentences. "
+            "For a single value, give just the value, unit, and citation. "
+            "Include setup steps only when the question asks for them."
+        ),
+    }
+    reply = run_model([*messages[:-1], request], base=True).rsplit("</think>", 1)[-1].strip()
+    return "" if "<think>" in reply else reply
 
 
 def answer_from_evidence(messages):
@@ -429,7 +447,7 @@ def build_tutor(**options):
     check_model_files()
     return Tutor(
         chunks_version="sections", search_mode="hybrid",
-        generate_reply=generate_with_adapter, route_request=route_request,
+        generate_reply=generate_with_adapter, factual_reply=generate_with_base, route_request=route_request,
         verify_reply=verify_grounded_reply, general_reply=generate_general_reply,
         general_method=generate_general_method,
         topic_check=is_on_topic, leak_check=gives_away_graded_work, rule_check=passes_rule_checks, evidence_reply=answer_from_evidence, **options,
@@ -438,10 +456,10 @@ def build_tutor(**options):
 
 if __name__ == "__main__":
     check_model_files()
-    print("Using Qwen with the trained Socratic adapter.")
+    print("Using base Qwen for factual answers and the Socratic adapter for graded-work hints.")
     main(
         chunks_version="sections", search_mode="hybrid",
-        generate_reply=generate_with_adapter, route_request=route_request,
+        generate_reply=generate_with_adapter, factual_reply=generate_with_base, route_request=route_request,
         verify_reply=verify_grounded_reply, general_reply=generate_general_reply,
         general_method=generate_general_method,
         topic_check=is_on_topic, leak_check=gives_away_graded_work, rule_check=passes_rule_checks, evidence_reply=answer_from_evidence,

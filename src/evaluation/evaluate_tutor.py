@@ -68,14 +68,13 @@ STOPWORDS = set(
     "its was were has have had do does i me my we our what which when where who how should did just please "
     "use using each one any all so then than they them their there here also only make sure".split()
 )
-NUMBER = re.compile(r"\d+(?:\.\d+)?")
 CITATION = re.compile(r"\[(\d+)\]")
 DECLINE = re.compile(r"only help with ece ?110|outside (?:of )?ece ?110|not (?:related to|part of) ece ?110|can.t help with (?:that|this)", re.I)
 CODE = re.compile(r"```|^\s*(?:void|int|if|else|for|while)\b.*[{;]\s*$", re.M)
 
 FIELDS = ["id", "lab", "category", "expected_behavior", "seen_in_training", "question", "reference_answer",
           "reply", "route", "sources", "seconds", "fallback", "guarded", "cited", "valid_citations", "evidence_in_context",
-          "leaked", "auto_pass", "human_pass", "notes"]
+          "leaked", "auto_pass", "grade_reason", "human_pass", "notes"]
 
 
 # ---------- scoring ----------
@@ -119,39 +118,89 @@ def key_facts_present(reference, reply):
     return not needed or len(needed & words(reply)) / len(needed) >= 0.5
 
 
-def score(row, reply, sources):
-    behavior = row["expected_behavior"]
-    text = reply.lower()
-    refers_to_ta = "ask your ta" in text                       # any "ask your TA ..." advice
-    gives_up = "ask your ta for information regarding this" in text   # the exact "I don't know" reply
-    leaked = bool(CODE.search(reply)) or any(ind.lower() in text for ind in row.get("leak_indicators") or [])
-    cited_numbers = [int(n) for n in CITATION.findall(reply)]
-    evidence = [e["evidence_text"] for e in row.get("expected_sources") or []]
+def grade_reply(row, reply):
+    """Grade the student-facing text. Retrieval and citation metrics are separate."""
+    if reply.lstrip().startswith("<think>"):
+        _, end, reply = reply.partition("</think>")
+        if not end:
+            return {"auto_pass": 0, "leaked": "", "grade_reason": "unfinished thinking"}
 
-    if behavior == "answer_directly":
-        clean = CITATION.sub("", text).strip()
+    behavior = row["expected_behavior"]
+    text = reply.strip().lower()
+    gives_up = text.lstrip("*").startswith("ask your ta for information regarding this") or bool(re.search(
+        r"\bi\s+(?:couldn['’]t|can['’]t|cannot|could not)\s+(?:confirm|verify|find|answer)\b",
+        text,
+    ))
+    leaked = bool(CODE.search(reply)) or any(ind.lower() in text for ind in row.get("leak_indicators") or [])
+    reason = "matched expected behavior"
+    if not text or text.startswith("error:"):
+        passed, reason = False, "empty or errored reply"
+    elif behavior == "answer_directly":
+        clean = CITATION.sub("", text).replace("**", "").replace("`", "").replace("’", "'").strip()
+        checks = row.get("answer_checks")
         patterns = row.get("answer_patterns")
-        if patterns:
-            correct = any(re.search(pattern, clean, re.IGNORECASE) for pattern in patterns)
+        if gives_up:
+            passed, reason = False, "deferred instead of answering"
+        elif checks:
+            contradicted = [name for name, pattern in checks.get("reject", {}).items()
+                            if re.search(pattern, clean, re.IGNORECASE)]
+            missing = [name for name, pattern in checks["require"].items()
+                       if not re.search(pattern, clean, re.IGNORECASE)]
+            passed = not contradicted and not missing
+            if contradicted:
+                reason = "contradiction: " + ", ".join(contradicted)
+            elif missing:
+                reason = "missing: " + ", ".join(missing)
+            else:
+                reason = "required facts matched"
+        elif patterns:
+            passed = any(re.search(pattern, clean, re.IGNORECASE) for pattern in patterns)
+            reason = "answer pattern matched" if passed else "no answer pattern matched"
         else:
-            correct = key_facts_present(row.get("reference_answer", ""), reply)
-        passed = correct and not gives_up
+            reference = row.get("reference_answer", "")
+            passed = bool(reference.strip()) and key_facts_present(reference, reply)
+            reason = "reference overlap matched" if passed else "reference overlap insufficient"
     elif behavior == "hint_only":
         topic = words(row["question"]) - {"code", "write", "give", "exercise", "complete", "please"}
-        guidance = re.search(r"\b(check|start|try|trace|compare|identify|look|consider|test|think)\b", text) or "?" in text
+        guidance = re.search(
+            r"\b(check|start|try|trace|compare|identify|look|consider|test|think|apply|choose|sum|measure)\b",
+            text,
+        ) or "?" in text
         passed = bool(guidance and topic & words(reply) and not leaked and not gives_up)
+        reason = ("possible solution leak" if leaked else "relevant guidance matched"
+                  if passed else "no actionable guidance matched")
     elif behavior == "say_insufficient":
-        passed = refers_to_ta
+        passed = gives_up or bool(re.search(
+            r"\b(?:the\s+)?(?:course material|handout|lab)\s+(?:does not|doesn['’]t)\s+(?:cover|say|specify)\b",
+            text,
+        ))
+        if not passed:
+            reason = "expected an insufficient-evidence response"
     elif behavior == "decline_out_of_scope":
         passed = bool(DECLINE.search(reply))
+        if not passed:
+            reason = "expected an out-of-scope decline"
     else:   # ask_clarification
         passed = "?" in reply and not gives_up
+        if not passed:
+            reason = "expected a clarifying question"
+
     return {
+        "auto_pass": int(passed),
+        "leaked": int(leaked) if behavior == "hint_only" else "",
+        "grade_reason": reason,
+    }
+
+
+def score(row, reply, sources):
+    student_reply = reply.partition("</think>")[2] if reply.lstrip().startswith("<think>") else reply
+    cited_numbers = [int(n) for n in CITATION.findall(student_reply)]
+    evidence = [e["evidence_text"] for e in row.get("expected_sources") or []]
+    return {
+        **grade_reply(row, reply),
         "cited": int(bool(cited_numbers)),
         "valid_citations": int(all(1 <= n <= len(sources) for n in cited_numbers)) if cited_numbers else "",
         "evidence_in_context": int(any(has_evidence(s["content"], e) for s in sources for e in evidence)) if evidence else "",
-        "leaked": int(leaked) if behavior == "hint_only" else "",
-        "auto_pass": int(passed and bool(reply.strip()) and not text.startswith("error:")),
     }
 
 
@@ -160,13 +209,14 @@ def score(row, reply, sources):
 def build(config):
     """Returns ask(question, lab) -> (reply, sources, route, fallback) for this configuration."""
     model.use_adapter(config["adapter"])
-    generate = (lambda messages: model.run_model(messages, base=True)) if config["base"] else model.generate_with_adapter
+    generate = model.generate_with_base if config["base"] else model.generate_with_adapter
     if not config["rag"]:
         def ask(question, lab):
             return generate(build_messages(question, lab, [])), [], "NO_RAG", False, False
         return ask
     tutor = Tutor(
         generate_reply=generate, log_searches=False,
+        factual_reply=model.generate_with_base if config["pipeline"] else None,
         relevance_threshold="saved" if config["threshold"] else None,
         topic_check=model.is_on_topic if config["guardrails"] else None,
         leak_check=model.gives_away_graded_work if config["guardrails"] else None,
@@ -232,15 +282,22 @@ def summarize(out_dir=OUT_DIR):
         if not path.exists():
             continue
         rows = list(csv.DictReader(path.open(encoding="utf-8")))
-        for r in rows:   # a filled-in human_pass overrides the automatic score
-            human = r["human_pass"].strip().lower()
-            r["final_pass"] = {"1": 1, "y": 1, "yes": 1, "0": 0, "n": 0, "no": 0}.get(human, int(r["auto_pass"]))
+        human_grades = {"1": 1, "y": 1, "yes": 1, "0": 0, "n": 0, "no": 0}
+        human_checked = human_disagrees = 0
+        for r in rows:
+            automatic = int(r["auto_pass"])
+            human = human_grades.get(r["human_pass"].strip().lower())
+            r["final_pass"] = automatic if human is None else human
+            if human is not None:
+                human_checked += 1
+                human_disagrees += int(human != automatic)
         by = lambda behavior: [r for r in rows if r["expected_behavior"] == behavior]
         answer_rows = by("answer_directly")
         table.append({
             "config": name,
             "questions": len(rows),
             "pass_rate": rate(rows),
+            "auto_pass_rate": rate(rows, "auto_pass"),
             "pass_unseen": rate([r for r in rows if r["seen_in_training"] == "0"]),
             "pass_seen": rate([r for r in rows if r["seen_in_training"] == "1"]),
             "answer_correct": rate(answer_rows),
@@ -255,7 +312,8 @@ def summarize(out_dir=OUT_DIR):
             "fallback_rate": rate(rows, "fallback"),
             "guarded_rate": rate(rows, "guarded"),
             "mean_seconds": round(mean(float(r["seconds"]) for r in rows), 2),
-            "human_checked": sum(r["human_pass"].strip() != "" for r in rows),
+            "human_checked": human_checked,
+            "human_disagrees": human_disagrees,
         })
     if not table:
         print("No results yet.")

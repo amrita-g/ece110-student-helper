@@ -288,6 +288,40 @@ session = Session(memory={2: [("I have a resistor and a capacitor to install.", 
 r = reference_tutor.ask(placement, 2, session=session)
 check("Active section alone does not resolve two possible parts", r.route == CLARIFY, r)
 
+# 23. Both writers follow the same evidence and leak checks.
+writer_calls = []
+verified = []
+
+def record_factual(messages):
+    writer_calls.append("base")
+    return "Unsupported draft." if writer_calls.count("base") == 1 else "Use the documented value. [1]"
+
+def record_graded(messages):
+    writer_calls.append("lora")
+    if writer_calls.count("lora") == 1:
+        return "```cpp\nvoid loop() {}\n``` [1]"
+    return "Which condition should the loop check first? [1]"
+
+def verify_writer(question, draft, context):
+    verified.append((draft, context))
+    return "[1]" in draft and "[1] Source:" in context
+
+split_writer = Tutor(
+    generate_reply=record_graded, factual_reply=record_factual,
+    verify_reply=verify_writer, leak_check=lambda question, draft: "```" in draft,
+    searcher=tutor.searcher, log_searches=False, relevance_threshold=None,
+)
+r = split_writer.ask("What output voltage is specified in section 6.4?", 2)
+check("Base writer handles factual drafts and evidence repairs",
+      writer_calls == ["base", "base"] and r.answer == "Use the documented value. [1]"
+      and len(verified) == 2, r)
+
+r = split_writer.ask("Write the complete code for my graded deliverable.", 1, session=Session())
+check("LoRA handles graded drafts and leak repairs",
+      writer_calls == ["base", "base", "lora", "lora"] and r.guarded
+      and r.answer == "Which condition should the loop check first? [1]"
+      and len(verified) == 4, r)
+
 print(f"\n{passed} passed, {failed} failed")
 
 raise SystemExit(bool(failed))
