@@ -13,7 +13,7 @@ from tutor import (
 from evidence_checks import qualifier_mismatch, unit_mismatch
 from prompts import format_passages
 from resistor_bands import resistor_bands
-from tutor import TutorReply
+from tutor import TutorReply, unanchored_reference
 from sections_hybrid_tutor import parse_request_plan
 
 
@@ -23,6 +23,8 @@ def fake_reply(messages):
 
 def fake_router(question, lab, history=(), active_section=None):
     text = question.lower()
+    if history and unanchored_reference(question):
+        return FOLLOWUP, "", ""
     if re.search(r"\bthis\b", text):
         return CLARIFY, "", ""
     if "kirchhoff" in text or "color" in text:
@@ -231,6 +233,60 @@ check("Graded intent uses sources and drafts a hint", r.route == SEARCH and bool
 policy_tutor.route_request = lambda *args, **kwargs: RequestPlan(CLARIFY, missing_detail="the sensor model")
 r = policy_tutor.ask("How can I diagnose this sensor?", 1, session=Session())
 check("Clarification names the missing detail", r.route == CLARIFY and "sensor model" in r.answer, r)
+
+# 21. Only an unanchored selection needs setup details.
+for question in ("Which capacitor should I use?", "What setting am I supposed to pick?", "My board isn't working."):
+    parsed = parse_request_plan("ROUTE: SEARCH", question, ())
+    check("Unanchored selection asks for the setup: " + question,
+          parsed.route == CLARIFY and "circuit or exercise" in parsed.missing_detail, TutorReply(str(parsed)))
+
+for question, history, active in (
+    ("Which capacitor should I use for the supply filter?", (), None),
+    ("Which capacitor should I use?", [("I’m building the supply filter.", "Let’s check that circuit.")], None),
+    ("Which capacitor should I use?", (), "4.2"),
+    ("What is a resistor?", (), None),
+):
+    parsed = parse_request_plan("ROUTE: SEARCH", question, history, active)
+    check("Named setup or concept can proceed: " + question,
+          parsed.route == SEARCH, TutorReply(str(parsed)))
+
+history = [("I’m setting up the distance sensor exercise.", "Start by measuring the distance.")]
+for query, expected_route in (
+    ("Does the distance sensor exercise display the reading?", FOLLOWUP),
+    ("Does the gyroscope display the reading?", CLARIFY),
+    ("Does the distance sensor on pin 99 display the reading?", CLARIFY),
+):
+    parsed = parse_request_plan(f"ROUTE: SEARCH\nQUERY: {query}", "Does it display the reading?", history)
+    check("Follow-up only carries a referent from history: " + query,
+          parsed.route == expected_route, TutorReply(str(parsed)))
+
+# 22. An unresolved rewrite cannot send a short reference directly to search.
+placement = "Where does it go?"
+for history, query, expected in (
+    ([], placement, CLARIFY),
+    ([("I'm wiring the LED protection resistor.", "Check its placement.")],
+     "LED protection resistor placement", FOLLOWUP),
+    ([("I have a resistor and a capacitor to install.", "Both parts need to be connected.")],
+     placement, CLARIFY),
+):
+    parsed = parse_request_plan(f"ROUTE: SEARCH\nQUERY: {query}", placement, history)
+    check(f"Placement reference with {query!r}, expecting {expected}",
+          parsed.route == expected, TutorReply(str(parsed)))
+
+comparison = "Why does it read negative when I reverse the multimeter probes?"
+parsed = parse_request_plan(f"ROUTE: SEARCH\nQUERY: {comparison}", comparison, [])
+check("Named observation can still go straight to search", parsed.route == SEARCH, TutorReply(str(parsed)))
+
+reference_tutor = Tutor(
+    generate_reply=fake_reply, searcher=tutor.searcher, log_searches=False, relevance_threshold=None,
+    route_request=lambda q, lab, history, active_section=None: parse_request_plan(
+        f"ROUTE: SEARCH\nQUERY: {q}", q, history, active_section,
+    ),
+)
+session = Session(memory={2: [("I have a resistor and a capacitor to install.", "Both parts need to be connected.")]},
+                  active_sections={2: "4.2"})
+r = reference_tutor.ask(placement, 2, session=session)
+check("Active section alone does not resolve two possible parts", r.route == CLARIFY, r)
 
 print(f"\n{passed} passed, {failed} failed")
 

@@ -160,6 +160,21 @@ def get_section_reference(question, has_history):
     return None, False
 
 
+def unanchored_reference(question):
+    """Detect short references whose wording provides no device, task, or setup."""
+    points_elsewhere = re.search(
+        r"\b(?:it|its|they|them|this|that|these|those)\b|\b(?:which|the) one\b",
+        question, re.IGNORECASE,
+    )
+    generic_terms = key_terms(
+        "go goes connect connects wire wires hook attach plug belong put show shows showing display "
+        "read reads reading measure number value right correct wrong output result zero anything "
+        "nothing time still broken fix start use take first next last"
+    )
+    return bool(points_elsewhere and len(question.split()) <= 12
+                and not (key_terms(question) - generic_terms))
+
+
 def continues_topic(question, history):
     """Recognize short follow-ups that repeat a topic, including small typos."""
     current = question.casefold()
@@ -350,7 +365,8 @@ class Tutor:
         graded_request = asks_for_graded_work(question)
         if section:
             route = FOLLOWUP if history and (section_followup or compare_section) else SEARCH
-        elif active_section and history and continues_topic(question, history):
+        elif (active_section and history and continues_topic(question, history)
+              and (self.route_request is None or not unanchored_reference(question))):
             route = FOLLOWUP
         else:
             # Guardrail 1: a new message that isn't about ECE 110 gets a polite decline.
@@ -375,7 +391,7 @@ class Tutor:
                 route, planned_query, answer_needs = decision
             else:
                 route = decision
-            if route == CLARIFY and (graded_request or (
+            if route == CLARIFY and not unanchored_reference(question) and (graded_request or (
                     len(question.split()) > 6 and not VAGUE.search(question))):
                 route = SEARCH   # a specific question: answer it from the material instead of asking back
 

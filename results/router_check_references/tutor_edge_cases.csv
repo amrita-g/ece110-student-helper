@@ -1,0 +1,3 @@
+id,question,expected,route,correct,reply
+E08,My circuit isn't working.,CLARIFY,CLARIFY,1,Could you clarify which circuit or exercise you’re working on?
+E10,What is the correct resistor?,CLARIFY,CLARIFY,1,Could you clarify which circuit or exercise you’re working on?

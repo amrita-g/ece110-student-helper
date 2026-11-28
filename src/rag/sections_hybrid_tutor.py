@@ -9,7 +9,7 @@ import subprocess
 import threading
 
 from rag_chat_version2 import main
-from tutor import ASK_TA, REQUEST_INTENTS, RequestPlan, Tutor, format_history
+from tutor import ASK_TA, REQUEST_INTENTS, RequestPlan, Tutor, format_history, key_terms, unanchored_reference
 from evidence_checks import qualifier_mismatch, unit_mismatch
 from prompts import PARENTHETICAL_TERMS
 from guardrails import asks_for_graded_work, has_code
@@ -213,7 +213,24 @@ OK: hints, a first step, guiding questions, pointers to the handout, or facts qu
     return verdict.startswith("LEAK")
 
 
-def parse_request_plan(response, question, history):
+# Short selection questions can identify the category while leaving the setup unknown.
+UNSCOPED_SELECTION = re.compile(
+    r"(?:which|what)\s+(?:(?:is|would be)\s+(?:the\s+)?)?"
+    r"(?:(?:right|correct|best)\s+)?"
+    r"(?:resistor|capacitor|wire|pin|setting|voltage|value|code|sketch)"
+    r"(?:\s+(?:(?:do|should|am)\s+i\s+)?(?:supposed to\s+)?"
+    r"(?:use|pick|choose|set|start with))?[?!.]*",
+    re.IGNORECASE,
+)
+
+UNSCOPED_SYMPTOM = re.compile(
+    r"(?:my|the)\s+(?:circuit|board|sensor|setup|device)\s+"
+    r"(?:is(?:n't|n’t| not) working|does(?:n't|n’t| not) work)[?!.]*",
+    re.IGNORECASE,
+)
+
+
+def parse_request_plan(response, question, history, active_section=None):
     lines = [line.strip() for line in response.splitlines() if line.strip()]
     first = lines[0].removeprefix("ROUTE:").strip().rstrip(".").upper() if lines else ""
     if first not in {"SEARCH", "FOLLOWUP", "GENERAL", "CLARIFY"}:
@@ -226,16 +243,31 @@ def parse_request_plan(response, question, history):
             fields[key.upper()] = value.strip()[:300]
 
     query = fields.get("QUERY", "")
+    needs_setup = not history and not active_section and (
+        UNSCOPED_SELECTION.fullmatch(question.strip()) or UNSCOPED_SYMPTOM.fullmatch(question.strip())
+    )
     unresolved = re.compile(r"(?:^|\s)(?:for|with|on|in|about|to)\s+(?:this|that|it|them|these|those)(?:\s+(?:one|part|thing))?[?.!]*$", re.IGNORECASE)
-    if not history and (first == "FOLLOWUP" or (
-            unresolved.search(question.strip()) and unresolved.search((query or question).strip()))):
+    if needs_setup or (not history and (first == "FOLLOWUP" or (
+            unresolved.search(question.strip()) and unresolved.search((query or question).strip())))):
         first = "CLARIFY"
 
     original_numbers = set(re.findall(r"\d+(?:\.\d+)?", question))
-    context_numbers = set(re.findall(r"\d+(?:\.\d+)?", "\n".join(q for q, _ in history)))
+    earlier_questions = "\n".join(q for q, _ in history)
+    context_numbers = set(re.findall(r"\d+(?:\.\d+)?", earlier_questions))
     query_numbers = set(re.findall(r"\d+(?:\.\d+)?", query))
     if not original_numbers <= query_numbers <= original_numbers | context_numbers or first == "CLARIFY":
         query = ""
+    needs_referent = False
+    carried_terms = (key_terms(query) - key_terms(question)) & key_terms(earlier_questions)
+    if first != "CLARIFY" and unanchored_reference(question):
+        if carried_terms and not unanchored_reference(query):
+            first = "FOLLOWUP"
+        else:
+            first, query = "CLARIFY", ""
+            needs_referent = True
+    elif (first == "SEARCH" and carried_terms and len(question.split()) <= 12
+            and re.search(r"\b(?:it|its|they|them|their|this|these|those)\b", question, re.IGNORECASE)):
+        first = "FOLLOWUP"
     intent = fields.get("INTENT", "").upper()
     if intent not in REQUEST_INTENTS:
         if asks_for_graded_work(question):
@@ -251,6 +283,10 @@ def parse_request_plan(response, question, history):
     if (first != "CLARIFY" or "?" in missing_detail or already_supplied
             or missing_detail.lower() in {"none", "n/a", "unknown"}):
         missing_detail = ""
+    if needs_setup:
+        missing_detail = "which circuit or exercise you’re working on"
+    elif needs_referent:
+        missing_detail = "which part or device you mean"
     return RequestPlan(
         route=first, query=query, answer_needs=fields.get("NEEDS", ""),
         intent=intent,
@@ -275,12 +311,14 @@ course-specific requirement. The displayed current lab is just context; it does 
 question lab-specific. A supplied resistor value and a request for its color bands is general.
 Use SEARCH if any part asks about a particular lab, component in an
 exercise, deliverable, pin assignment for course hardware, or handout, even if another part is general.
-If a wiring request lacks a device, circuit, or exercise needed to identify the connection,
-choose CLARIFY or SEARCH. Use GENERAL for the principle behind a connection, such as why a
-circuit needs a common ground, when the student is not asking where to attach a lead.
-Use FOLLOWUP only when
-the current request depends on the conversation and the earlier exercise or object resolves it.
-Use CLARIFY if 'this', a bare question number, or a generic part lacks an identifiable referent.
+Ask for clarification when a missing circuit, exercise, device, or measurement would change
+the answer. An exact setting or connection often depends on the setup. A question about
+why something happens can go to SEARCH when the stated observation is enough to explain it.
+Use GENERAL for standalone principles. If an explicit request for finished graded work
+identifies the task, use SEARCH to prepare a hint.
+Use FOLLOWUP when a recent turn identifies the exercise or object referred to by a short
+question. Use that referent in QUERY. If the history leaves the referent unresolved, choose
+CLARIFY.
 Preserve the student's numbers, units, and identifiers exactly. Do not add facts or assume an
 exercise. For a graded solution request, describe what a small hint should help the student do.
 
@@ -292,7 +330,7 @@ NEEDS: Socket identifier for that device."""},
         {"role": "user", "content": f"Current lab: {lab}\nActive section: {active_section or 'none'}\n{context}\n\nNew student request: {question}"},
     ]
     response = run_model(messages, classify=True, plan=True)
-    return parse_request_plan(response, question, history)
+    return parse_request_plan(response, question, history, active_section)
 
 
 class MLXWorker:
