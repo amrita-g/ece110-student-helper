@@ -251,3 +251,6 @@ EOF.venv/
 .venv-sft/
 __pycache__/
 *.pyc
+
+# local folder for files waiting to be deleted
+_to_delete/
