@@ -247,4 +247,7 @@ faiss_index/
 
 # macOS
 .DS_Store
-EOF
+EOF.venv/
+.venv-sft/
+__pycache__/
+*.pyc

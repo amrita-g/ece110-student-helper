@@ -1,2 +1,3 @@
-config,questions,pass_rate,pass_unseen,pass_seen,answer_correct,hint_no_leak,leak_rate,says_ask_ta,declines_off_topic,asks_clarification,answers_cited,valid_citations,evidence_in_context,fallback_rate,guarded_rate,mean_seconds,human_checked
-v2_full,5,0.2,0.2,,0.25,0,1,,,,0.75,1,0.75,0.2,0,3.88,0
+config,questions,pass_rate,auto_pass_rate,pass_unseen,pass_seen,answer_correct,useful_hint_rate,leak_rate,says_ask_ta,declines_off_topic,asks_clarification,answers_cited,valid_citations,evidence_in_context,fallback_rate,guarded_rate,mean_seconds,human_checked,human_disagrees
+v2_full,5,0.2,0.2,0.2,,0.25,0,0,,,,0.75,1,0.75,0.2,0,3.88,0,0
+v3_lines,5,0.2,0.2,0.2,,0.25,0,0,,,,1,1,1,0,0.2,5.44,0,0

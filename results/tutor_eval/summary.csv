@@ -1,2 +1,4 @@
-config,questions,pass_rate,pass_unseen,pass_seen,answer_correct,useful_hint_rate,leak_rate,says_ask_ta,declines_off_topic,asks_clarification,answers_cited,valid_citations,evidence_in_context,fallback_rate,guarded_rate,mean_seconds,human_checked
-v2_full,42,0.381,0.389,0.333,0.292,0.286,0,0.625,1,0.5,0.75,1,0.75,0.238,0.119,4.94,0
+config,questions,pass_rate,auto_pass_rate,pass_unseen,pass_seen,answer_correct,useful_hint_rate,leak_rate,says_ask_ta,declines_off_topic,asks_clarification,answers_cited,valid_citations,evidence_in_context,fallback_rate,guarded_rate,mean_seconds,human_checked,human_disagrees
+base_rag,42,0.524,0.524,0.583,0.167,0.5,1,0,0.125,1,0.5,0.833,0.963,0.833,0,0,7.35,0,0
+v2_full,42,0.571,0.571,0.611,0.333,0.5,0.571,0,0.625,1,1,0.917,1,0.833,0.167,0.119,6.91,0,0
+v3_lines,42,0.405,0.405,0.417,0.333,0.333,0.571,0,0.25,1,1,0.875,1,0.875,0.119,0.119,3.99,0,0
