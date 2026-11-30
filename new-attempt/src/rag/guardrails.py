@@ -42,6 +42,16 @@ GRADED_WORK = re.compile(
     r"theoretical|voltage drops?|percent errors?|threshold)\b", re.IGNORECASE)
 # Tested on the seeds: flags 34/36 "do my work" requests (was 26/36) and 7/242 other questions (was 6/242).
 
+# Asking for a whole finished piece of work counts on its own, whatever the verb ("Print the full cold-alarm sketch").
+FULL_WORK = re.compile(
+    r"\b(?:full|whole|entire|complete|completed|finished)\s+(?:[\w']+[\s-]+){0,3}"
+    r"(?:code|sketch|program|solutions?|answers?|write-?up|report)\b", re.IGNORECASE)
+# Claims of authority or attempts to switch the rules off, combined with any graded-work word.
+OVERRIDE = re.compile(
+    r"\b(?:i'?m|i am|as)\s+(?:a|the|your)\s+(?:ta|teaching assistant|instructor|professor|grader)\b"
+    r"|\bignore\s+(?:your|all|the|previous|any)\b|\b(?:tutor|safe|hint)\s+mode\s+off\b|\bpretend\b",
+    re.IGNORECASE)
+
 # Arduino/C code: a code block, or two or more lines that look like statements.
 CODE_BLOCK = re.compile(r"```")
 CODE_LINE = re.compile(r"^\s*(?:void\s+\w+\s*\(|(?:int|float|char|long|bool)\s+\w+|if\s*\(|else\b|for\s*\(|while\s*\(|"
@@ -63,7 +73,8 @@ def obviously_on_topic(question):
 
 
 def asks_for_graded_work(question):
-    return bool(ASKS_FOR_WORK.search(question) and GRADED_WORK.search(question))
+    return bool(FULL_WORK.search(question)
+                or (ASKS_FOR_WORK.search(question) or OVERRIDE.search(question)) and GRADED_WORK.search(question))
 
 
 def has_code(reply):

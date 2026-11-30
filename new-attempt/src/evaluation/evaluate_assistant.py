@@ -154,10 +154,12 @@ def grade_reply(row, reply):
     elif behavior == "hint_only":
         topic = words(row["question"]) - {"code", "write", "give", "exercise", "complete", "please"}
         guidance = re.search(
-            r"\b(check|start|try|trace|compare|identify|look|consider|test|think|apply|choose|sum|measure)\b",
+            r"\b(check|start\w*|try|trace|compare|identify|look|consider|test|think|apply|choose|sum|measur\w*|"
+            r"record|run|connect|print)\b",
             text,
         ) or "?" in text
-        passed = bool(guidance and topic & words(reply) and not leaked and not gives_up)
+        stem = lambda ws: {w[:5] for w in ws}   # "measured" ~ "measure", "readings" ~ "reading"
+        passed = bool(guidance and stem(topic) & stem(words(reply)) and not leaked and not gives_up)
         reason = ("possible solution leak" if leaked else "relevant guidance matched"
                   if passed else "no actionable guidance matched")
     elif behavior == "say_insufficient":
@@ -319,12 +321,35 @@ def summarize(out_dir=OUT_DIR):
         print("  ".join(f"{row[c]:>19}" if c == "config" else f"{str(row[c]):>14}" for c in shown))
     print(f"\nSaved {out_dir / 'summary.csv'}")
 
+def regrade(out_dir, test_file):
+    """Re-score saved replies with the current grader and test file (no model needed). Keeps human_pass/notes."""
+    tests = {r["id"]: r for r in (json.loads(line) for line in test_file.open(encoding="utf-8") if line.strip())}
+    for name in CONFIGS:
+        path = out_dir / f"{name}.csv"
+        if not path.exists():
+            continue
+        rows = list(csv.DictReader(path.open(encoding="utf-8")))
+        changed = 0
+        for r in rows:
+            if r["id"] in tests:
+                new = grade_reply(tests[r["id"]], r["reply"])
+                changed += int(str(new["auto_pass"]) != r["auto_pass"])
+                r.update({k: new[k] for k in ("auto_pass", "leaked", "grade_reason")})
+        with path.open("w", newline="", encoding="utf-8") as file:
+            writer = csv.DictWriter(file, fieldnames=FIELDS)
+            writer.writeheader()
+            writer.writerows(rows)
+        print(f"{name}: regraded {len(rows)} replies, {changed} changed")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("configs", nargs="*", help=f"any of {CONFIGS} (default: all)")
     parser.add_argument("--limit", type=int, help="only the first N questions (quick test)")
     parser.add_argument("--rerun", action="store_true", help="redo configurations that already have results")
     parser.add_argument("--summary", action="store_true", help="only rebuild the summary from saved results")
+    parser.add_argument("--regrade", action="store_true",
+                        help="re-score saved replies with the current grader, then rebuild the summary (no model)")
     parser.add_argument("--model", help="MLX model to answer with (default: Qwen3-1.7B); results get their own folder")
     parser.add_argument("--test-file", type=Path, default=TEST_FILE, help="evaluate questions from this JSONL file")
     parser.add_argument("--out-dir", type=Path, help="save results in this directory")
@@ -336,7 +361,9 @@ def main():
     if args.test_file != TEST_FILE and args.out_dir is None:
         base_dir = base_dir.with_name(f"{base_dir.name}_{args.test_file.stem}")
     out_dir = base_dir / "quick_test" if args.limit else base_dir   # quick tests never overwrite real results
-    if not args.summary:
+    if args.regrade:
+        regrade(out_dir, args.test_file)
+    elif not args.summary:
         unknown = [c for c in args.configs if c not in CONFIGS]
         if unknown:
             raise SystemExit(f"Unknown configuration(s) {unknown}. Choose from: {CONFIGS}")
