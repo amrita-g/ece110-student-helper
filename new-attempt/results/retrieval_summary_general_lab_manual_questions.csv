@@ -1,0 +1,3 @@
+chunks,method,questions,hit_at_1,hit_at_3,hit_at_5,mrr_at_5,mean_search_ms
+sections,hybrid,30,0.8333,0.9667,0.9667,0.8889,7.497
+sections,rerank,30,0.9667,0.9667,0.9667,0.9667,873.581

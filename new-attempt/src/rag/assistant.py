@@ -4,8 +4,9 @@ One question goes through these steps:
 
   1. Guardrails      graded-work requests get a checked next step grounded in the manual;
                      messages unrelated to ECE 110 get a polite decline (rule first, model only if unsure).
-  2. Search          hybrid search (BGE embeddings + BM25), section chunks, top 5 passages from the
-                     student's current lab or earlier (top 5 holds the evidence for 96% of test questions).
+  2. Search          hybrid search (BGE embeddings + BM25) shortlists 20 section chunks from the student's
+                     current lab or earlier; a cross-encoder reranker keeps the best 5.
+                     Abbreviations (TX, pot, GND) are expanded first.
   3. Answer/abstain  the `answerable` gate decides whether the manual covers the question: the trained
                      classifier in models/answerability.joblib (answerability.py), or the old relevance
                      threshold if the classifier hasn't been trained yet. A rejection gets a second
@@ -13,7 +14,8 @@ One question goes through these steps:
   4. Answer          Qwen answers from the numbered passages with citations [n]. Deciding to abstain is the
                      gate's job, not the writer's (asking the 1.7B model to refuse made it refuse 9 of 24
                      answerable test questions). Rule checks (no model) remove invalid citations and catch
-                     values taken from the wrong direction or unit; one retry, then the assistant abstains.
+                     values taken from the wrong direction or unit, and pins or serial ports that no passage
+                     gives for that device; one retry, then the assistant abstains.
 
 Follow-up questions ("what about the other one?") reuse the previous question for the search, and the
 last few turns are shown to the model. Each browser tab or terminal keeps its own Session.
@@ -32,9 +34,9 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from evidence_checks import qualifier_mismatch, unit_mismatch  # noqa: E402
+from evidence_checks import qualifier_mismatch, unit_mismatch, unsupported_identifier  # noqa: E402
 from guardrails import (  # noqa: E402
-    ASKS_FOR_WORK, CODE_LINE, asks_for_graded_work, decline, has_code, obviously_on_topic, safe_hint,
+    ASKS_FOR_WORK, CODE_LINE, asks_for_graded_work, decline, has_code, obviously_on_topic, reveals_values, safe_hint,
 )
 from search import Searcher  # noqa: E402
 from text_utils import coverage, key_terms  # noqa: E402
@@ -44,6 +46,7 @@ log = logging.getLogger("assistant")
 ROOT = Path(__file__).resolve().parents[2]
 THRESHOLD_FILE = ROOT / "data/course_materials/relevance_threshold.json"
 TOP_K = 5
+SEARCH_MODE = "rerank"   # the answerability gate keeps its own hybrid-search features (it was trained on them)
 MEMORY_TURNS = 3
 CONTINUATION_CHARS = 400   # a following chunk shorter than this, in the same section, is added to its passage
 NOT_IN_MANUAL = "NOT_IN_MANUAL"
@@ -81,6 +84,10 @@ GENERIC_SETTING = re.compile(
 ANSWER_PROMPT = """You answer questions about the Duke ECE 110 lab manuals using the numbered passages provided.
 Answer in one to four plain sentences. Lead with the requested fact:
 a value with its unit, an instruction, a cause, or the exact code syntax.
+Answer every part of the question. If it asks where, when or which, name the place, time or item
+itself (for example: the Serial Monitor, the LCD, Gradescope).
+If the student describes a problem with their own circuit, measurement or code, start with what
+to check or try, then give the reason.
 Use the passage that is about the same device, exercise or step the student asks about.
 Put the passage number in square brackets after each fact it supports, like [2].
 Keep labels, values, pin names and code exactly as the passages write them.
@@ -284,15 +291,18 @@ def clarification_question(question):
 # ---------- the assistant ----------
 
 class ManualAssistant:
-    def __init__(self, generate, classify=None, searcher=None, answerable=None, top_k=TOP_K, prompt=ANSWER_PROMPT):
+    def __init__(self, generate, classify=None, searcher=None, answerable=None, top_k=TOP_K, prompt=ANSWER_PROMPT,
+                 search_mode=SEARCH_MODE):
         """generate(messages) -> answer text; classify(messages) -> short verdict (None: rules only);
         answerable(question, lab, passages, searcher) -> bool (default: default_gate());
-        prompt: the writer's system prompt (ANSWER_PROMPT, or STRICT_PROMPT for the comparison)."""
+        prompt: the writer's system prompt (ANSWER_PROMPT, or STRICT_PROMPT for the comparison);
+        search_mode: "rerank" (hybrid shortlist re-ordered by a cross-encoder) or "hybrid"."""
         self.generate = generate
         self.classify = classify
         self.searcher = searcher or Searcher("sections")
         self.answerable = answerable or default_gate()
         self.prompt = prompt
+        self.search_mode = search_mode
         self.top_k = top_k
         self.labs = sorted({lab for chunk in self.searcher.chunks for lab in chunk["lab_ids"]})
         self.session = Session()
@@ -364,7 +374,7 @@ class ManualAssistant:
         section = SECTION_REFERENCE.search(question)
         options = {"section": section[1]} if section else {}
         task = topic_query(question)
-        passages = self.searcher.search(task, lab, mode="hybrid", top_k=self.top_k, log=False, **options)
+        passages = self.searcher.search(task, lab, mode=self.search_mode, top_k=self.top_k, log=False, **options)
         if passages and self.classify is not None:
             context = f"PASSAGES:\n{format_passages(passages)}"
             prompt = f"{context}\n\nLAB TASK:\n{task}"
@@ -380,9 +390,10 @@ class ManualAssistant:
                     hint = clean(CITATION.sub("", draft), 0)
                     rewire = REWIRE_STEP.search(hint)
                     omits_power_off = rewire and not POWER_OFF.search(hint[:rewire.start()])
+                    passage = max(passages, key=lambda p: coverage(hint, [p]))
                     if (hint and len(hint.split()) <= 65 and not omits_power_off
-                            and not has_code(draft) and not CODE_LINE.search(draft)):
-                        passage = max(passages, key=lambda p: coverage(hint, [p]))
+                            and not has_code(draft) and not CODE_LINE.search(draft)
+                            and not reveals_values(hint, question, passage["content"])):
                         review = f"PASSAGE:\n{passage['content']}\n\nORIGINAL REQUEST:\n{question}\n\nDRAFT:\n{hint}"
                         verdict = self.classify([{"role": "system", "content": HINT_CHECK_PROMPT},
                                                  {"role": "user", "content": review}])
@@ -390,7 +401,8 @@ class ManualAssistant:
                             return Reply(f"I can help you get started. {hint} [1]", [passage], GRADED_WORK)
                         log.debug("Graded-work hint rejected by review: %r", verdict)
                     prompt += ("\nThe previous draft could not be used. Give a different concrete step for the "
-                               "requested task. Leave the result to the student.")
+                               "requested task. Leave the result to the student, and do not list values "
+                               "the student has to find or work out.")
             except RuntimeError:
                 log.warning("Graded-work hint generation or review failed", exc_info=True)
 
@@ -436,7 +448,7 @@ class ManualAssistant:
 
         followup = clarifying or is_followup(question, turns)
         query = f"{turns[-1][0]} {question}" if followup else question
-        passages = self.searcher.search(query, lab, mode="hybrid", top_k=self.top_k, log=False)
+        passages = self.searcher.search(query, lab, mode=self.search_mode, top_k=self.top_k, log=False)
         log.debug("Search %r -> %s", query, [f"[{i}] {p.get('section') or p['source']}" for i, p in enumerate(passages, 1)])
         gate_question = query if clarifying else question
         writer_passages = self.with_continuations(passages)
@@ -473,8 +485,12 @@ class ManualAssistant:
                 log.debug("Writer said the passages don't answer it: %r", answer)
                 return self.not_covered(lab, passages)
             evidence = cited_text(answer, passages)
+            identifier = unsupported_identifier(answer, passages)
             problem = ("a value from the opposite direction or polarity" if qualifier_mismatch(question, answer, evidence)
-                       else "a value with a different unit than the passage" if unit_mismatch(answer, evidence) else "")
+                       else "a value with a different unit than the passage" if unit_mismatch(answer, evidence)
+                       else f"{identifier}, which no passage gives for that device. Only name pins or ports a "
+                            "passage states for the same device, or say which passage to check" if identifier
+                       else "")
             if not problem:
                 return Reply(answer, passages, ANSWERED)
             log.debug("Rule check failed (%s) for %r: %r", problem, question, answer)

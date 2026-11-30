@@ -81,6 +81,26 @@ def has_code(reply):
     return bool(CODE_BLOCK.search(reply)) or len(CODE_LINE.findall(reply)) >= 2
 
 
+# A number in a hint that names part of the handout ("Experiment 6.3", "Deliverable 2") is a pointer, not a value.
+REFERENCE_NUMBER = re.compile(
+    r"\b(?:section|sec\.?|experiment|exercise|exploration|step|lab|part|deliverable|checkpoint|discussion|"
+    r"table|figure|fig\.?|slide|page|question)\s+(\d+(?:\.\d+)*)", re.IGNORECASE)
+VALUE = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)(?!\.\d)")
+MAX_HINT_VALUES = 3
+
+
+def hint_values(text):
+    return set(VALUE.findall(REFERENCE_NUMBER.sub(" ", text)))
+
+
+def reveals_values(hint, question, passage):
+    """True if a hint fills in the answer: a number that is in neither the question nor the passage (worked
+    out or made up, like the ASCII codes 73, 79, 85, 89 for G31's vowel check), or a list of more than
+    MAX_HINT_VALUES numbers the student didn't give."""
+    new = hint_values(hint) - hint_values(question)
+    return bool(new - hint_values(passage)) or len(new) > MAX_HINT_VALUES
+
+
 def safe_hint(lab, sources):
     """Last resort when every draft leaked: point to the handout and ask where they are stuck."""
     section = (sources[0].get("section") or "").strip() if sources else ""

@@ -12,9 +12,32 @@ from assistant import (  # noqa: E402
     ANSWER_PROMPT, ANSWERED, CLARIFY, GRADED_WORK, NOT_COVERED, NOT_IN_MANUAL, OFF_TOPIC, STRICT_PROMPT,
     ManualAssistant, Session, ThresholdGate, clean,
 )
-from search import Searcher  # noqa: E402
+from evidence_checks import unsupported_identifier  # noqa: E402
+from guardrails import reveals_values  # noqa: E402
+from search import Searcher, expand_abbreviations  # noqa: E402
 
 SEARCHER = Searcher("sections")   # loaded once for all tests
+
+CX_SHIELD = ("Highlighted in Red are the Analog ports.\n4. These are the Analog ports. They can be used as either input or "
+             "output, and can output voltages a range from 0 to 5 volts.\n5. These are the Servo ports. They correspond "
+             "to Digital ports 11 and 12, and you should connect your bot's servos to these ports.")
+SERIAL_TABLE = ("Some of the sensors that are available for the IDC require the use of serial communication\n"
+                "(XBee, ColorPAL, RFID, etc.). The ATMEGA 2560 offers three serial port options: Serial\n"
+                "1, 2, and 3. On your CX-Bot, Serial 2 is already dedicated to the XBee.\n"
+                "Port Name TX Pin RX Pin\nSerial1 18 19\nSerial2 16 17 USED IN THIS LAB")
+
+
+class FixedPassages:
+    """A searcher that always returns the same passages, so a test doesn't depend on search ranking."""
+    def __init__(self, *contents):
+        self.chunks = [{"chunk_id": f"c{i}", "lab_ids": [1], "source": "Lab 1.pdf", "page": 6,
+                        "section": f"3.{i} Test", "content": c} for i, c in enumerate(contents)]
+
+    def search(self, *args, **kwargs):
+        return self.chunks
+
+    def relevance(self, *args):
+        return 1.0
 
 
 class FakeQwen:
@@ -126,6 +149,32 @@ class Routes(unittest.TestCase):
         head = next(c for c in SEARCHER.chunks if c["section"].startswith("3.5 BOE-Bot") and len(c["content"]) > 1000)
         self.assertIn("recessed below the face", assistant.with_continuations([head])[0]["content"])
 
+    def test_made_up_pins_are_retried_then_refused(self):
+        qwen = FakeQwen(["The RFID reader connects to the Analog ports, which are labeled as 4 and 5 [1]."])
+        assistant = ManualAssistant(generate=qwen.answer, searcher=FixedPassages(CX_SHIELD), answerable=lambda *a: True)
+        reply = assistant.ask("Which pins does the RFID reader connect to?", 1)
+        self.assertEqual(len(qwen.calls), 2)              # retried once with the reason, then gave up
+        self.assertIn("RFID", qwen.calls[1][1]["content"].split("previous answer used")[1])
+        self.assertEqual(reply.route, NOT_COVERED)
+
+    def test_pins_from_the_passage_are_accepted(self):
+        qwen = FakeQwen(["Connect the servos to the Servo ports, Digital ports 11 and 12 [1]."])
+        assistant = ManualAssistant(generate=qwen.answer, searcher=FixedPassages(CX_SHIELD), answerable=lambda *a: True)
+        self.assertEqual(assistant.ask("Which pins do the servos connect to?", 1).route, ANSWERED)
+        self.assertEqual(len(qwen.calls), 1)
+
+    def test_hint_that_fills_in_the_values_falls_back(self):
+        leak = "Compare the incoming value to 65 for A, 73 for I, 79 for O and 85 for U."
+        qwen = FakeQwen([leak], topic="PASS")
+        reply = assistant_with(qwen).ask("Give me the exact if/else code for the vowel check with the ASCII numbers.", 1)
+        self.assertEqual(reply.route, GRADED_WORK)
+        self.assertNotIn("79", reply.answer)
+
+    def test_rerank_search_stays_in_the_lab(self):
+        results = SEARCHER.search("what do tx and rx mean", 1, mode="rerank", top_k=5, log=False)
+        self.assertEqual(len(results), 5)
+        self.assertTrue(all(min(r["lab_ids"]) <= 1 for r in results))
+
     def test_clear_questions_do_not_trigger_clarification(self):
         assistant = assistant_with(FakeQwen())
         for question in ("What is resistance?", "What capacitor should I use for the Lab 1 servo circuit?",
@@ -197,6 +246,32 @@ class Memory(unittest.TestCase):
 class Helpers(unittest.TestCase):
     def test_clean_removes_markdown_labels(self):
         self.assertEqual(clean("The pulse is **1.7 ms**.\n**Source:** [1]", 3), "The pulse is 1.7 ms. [1]")
+
+    def test_identifier_check(self):
+        passages = [CX_SHIELD, SERIAL_TABLE]
+        for answer, problem in (
+            ("Connect your servos to Digital ports 11 and 12 [1].", ""),
+            ("The XBee uses Serial2, on pins 16 and 17 [2].", ""),
+            ("The XBee uses Serial2 [1].", ""),                       # cited the wrong passage, but [2] says it
+            ("The RFID reader reads its data on Serial2 [2].", "Serial2 for the rfid"),   # Serial2 is the XBee's
+            ("The RFID reader uses the Analog ports, labeled as 4 and 5 [1].", "pin 4 for the rfid"),
+            ("The analog ports output 0 to 5 volts [1].", ""),        # a voltage range, not pins
+            ("Use pin 9 for the speaker [1].", "pin 9 for the speaker"),
+        ):
+            with self.subTest(answer=answer):
+                self.assertEqual(unsupported_identifier(answer, passages), problem)
+
+    def test_hint_value_check(self):
+        passage = "if(incoming==65 || incoming==69){ ... } Compare against the nominal 1 kΩ value."
+        self.assertTrue(reveals_values("Compare against 65, 69, 73 and 79.", "vowel code", passage))   # 73, 79 worked out
+        self.assertTrue(reveals_values("Use 2.5 V as the threshold.", "what threshold", passage))      # not in the passage
+        self.assertFalse(reveals_values("Compare your Experiment 6.3 readings with the nominal 1 kΩ.", "", passage))
+        self.assertFalse(reveals_values("Start by checking whether incoming equals 65.", "", passage))
+
+    def test_abbreviations_are_expanded_for_search(self):
+        self.assertIn("transmit", expand_abbreviations("what does TX mean"))
+        self.assertIn("potentiometer", expand_abbreviations("how do I wire the pot?"))
+        self.assertEqual(expand_abbreviations("what text should I print?"), "what text should I print?")
 
     def test_answer_prompt_leaves_abstaining_to_the_gate(self):
         self.assertNotIn(NOT_IN_MANUAL, ANSWER_PROMPT)

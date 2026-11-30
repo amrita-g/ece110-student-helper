@@ -8,6 +8,7 @@ Configurations (each answers every test question):
   assistant_no_gate        same, gate always says "answerable"            -> ablation: what the gate adds
   assistant_strict_prompt  same, writer told to reply NOT_IN_MANUAL too   -> prompt design comparison
                            (the run-1 prompt; run 1 results are in results/assistant_eval_run1/)
+  assistant_no_rerank      same, plain hybrid search without the reranker -> ablation: what the reranker adds
 
 Every reply is scored automatically against the question's expected behavior (same grader as the
 old tutor evaluation, so results are comparable):
@@ -52,7 +53,8 @@ from search import Searcher  # noqa: E402
 
 TEST_FILE = Path("data/evaluation/tutor_test_questions.jsonl")
 OUT_DIR = Path("results/assistant_eval")
-CONFIGS = ["no_rag", "rag_only", "assistant", "assistant_threshold", "assistant_no_gate", "assistant_strict_prompt"]
+CONFIGS = ["no_rag", "rag_only", "assistant", "assistant_threshold", "assistant_no_gate", "assistant_strict_prompt",
+           "assistant_no_rerank"]
 
 STOPWORDS = set(
     "a an the to of and or in on at for is are be by it this that with as your you will can from not if into "
@@ -219,6 +221,7 @@ def build(name, qwen, searcher):
         "assistant_threshold": {"answerable": ThresholdGate()},
         "assistant_no_gate": {"answerable": lambda *a: True},
         "assistant_strict_prompt": {"prompt": STRICT_PROMPT},
+        "assistant_no_rerank": {"search_mode": "hybrid"},
     }[name]
     if "answerable" not in options and not MODEL_FILE.exists():
         raise SystemExit(f"{name} needs the trained classifier: python -B -m src.training.train_answerability")
