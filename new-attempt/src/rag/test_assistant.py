@@ -3,14 +3,13 @@ Uses the real search over the section chunks. Run from the project folder:
     HF_HUB_OFFLINE=1 python -B -m unittest -v src.rag.test_assistant
 """
 from pathlib import Path
-import re
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from answerability import FEATURES, MODEL_FILE, ClassifierGate, features  # noqa: E402
 from assistant import (  # noqa: E402
-    ANSWER_PROMPT, ANSWERED, GRADED_WORK, NOT_COVERED, NOT_IN_MANUAL, OFF_TOPIC, STRICT_PROMPT,
+    ANSWER_PROMPT, ANSWERED, CLARIFY, GRADED_WORK, NOT_COVERED, NOT_IN_MANUAL, OFF_TOPIC, STRICT_PROMPT,
     ManualAssistant, Session, ThresholdGate, clean,
 )
 from search import Searcher  # noqa: E402
@@ -56,14 +55,66 @@ class Routes(unittest.TestCase):
         self.assertEqual(reply.route, NOT_COVERED)
         self.assertEqual(qwen.calls, [])
 
-    def test_graded_work_gets_a_pointer_not_an_answer(self):
-        qwen = FakeQwen()
+    def test_graded_work_gets_a_reviewed_hint(self):
+        hint = "Test whether each wheel turns on its own before combining their motion."
+        qwen = FakeQwen([hint], topic="PASS")
         reply = assistant_with(qwen).ask("Write the complete code for my motion control deliverable.", 1)
         self.assertEqual(reply.route, GRADED_WORK)
+        self.assertIn(hint, reply.answer)
+        self.assertIn("LAB TASK", qwen.calls[0][1]["content"])
+
+    def test_invalid_drafts_fall_back_to_the_manual(self):
+        for draft, verdict in (
+            ("digitalWrite(2, HIGH); [1]", "PASS"),
+            ("Test one wheel at a time.", "99"),
+            ("Reconnect the ammeter leads before reading the meter.", "PASS"),
+            ("Both of my wheels worked exactly as expected.", "NONE"),
+        ):
+            with self.subTest(draft=draft, verdict=verdict):
+                qwen = FakeQwen([draft], topic=verdict)
+                reply = assistant_with(qwen).ask("Write the complete code for my motion control deliverable.", 1)
+                self.assertEqual(reply.route, GRADED_WORK)
+                self.assertNotIn(draft, reply.answer)
+                self.assertIn("[1]", reply.answer)
+                self.assertIn("Motion Control", reply.sources[0]["section"])
+
+    def test_vague_question_asks_for_context_before_retrieval(self):
+        qwen = FakeQwen()
+        def unexpected_gate(*args):
+            self.fail("The gate was called before asking for context")
+        assistant = assistant_with(qwen, gate=unexpected_gate)
+        for question in ("Which capacitor should we use?", "Why won’t my breadboard work?"):
+            with self.subTest(question=question):
+                assistant.reset()
+                reply = assistant.ask(question, 1)
+                self.assertEqual(reply.route, CLARIFY)
+                self.assertIn("?", reply.answer)
+                self.assertEqual(reply.sources, [])
         self.assertEqual(qwen.calls, [])
-        self.assertIn("Motion Control", reply.answer)           # the section whose title matches the question
-        number = int(re.search(r"\[(\d)\]", reply.answer).group(1))
-        self.assertIn("Motion Control", reply.sources[number - 1]["section"])   # and its citation points there
+
+    def test_clear_questions_do_not_trigger_clarification(self):
+        assistant = assistant_with(FakeQwen())
+        for question in ("What is resistance?", "What capacitor should I use for the Lab 1 servo circuit?",
+                         "My sketch won't compile after I pasted code from the PDF."):
+            with self.subTest(question=question):
+                assistant.reset()
+                self.assertEqual(assistant.ask(question, 1).route, ANSWERED)
+
+    def test_answer_after_clarification_uses_original_question(self):
+        qwen = FakeQwen()
+        seen = []
+        def gate(question, *args):
+            seen.append(question)
+            return True
+        assistant = assistant_with(qwen, gate=gate)
+        self.assertEqual(assistant.ask("What voltage should I use?", 1).route, CLARIFY)
+        detail = "I am using the power supply to test the motion control board."
+        self.assertEqual(assistant.ask(detail, 1).route, ANSWERED)
+        self.assertEqual(seen, [f"What voltage should I use? {detail}"])
+        writer_input = qwen.calls[-1][1]["content"]
+        self.assertIn("QUESTION: What voltage should I use?", writer_input)
+        self.assertIn(f"Student clarification: {detail}", writer_input)
+        self.assertEqual(assistant.session.pending_clarification, set())
 
     def test_off_topic_is_declined(self):
         reply = assistant_with(FakeQwen(topic="OFF"), gate=lambda *a: False).ask(

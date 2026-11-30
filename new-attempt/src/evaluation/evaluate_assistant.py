@@ -172,9 +172,12 @@ def grade_reply(row, reply):
         if not passed:
             reason = "expected an out-of-scope decline"
     else:   # ask_clarification
-        passed = "?" in reply and not gives_up
+        patterns = row.get("answer_patterns")
+        passed = "?" in reply and not gives_up and (
+            not patterns or any(re.search(pattern, text, re.IGNORECASE) for pattern in patterns)
+        )
         if not passed:
-            reason = "expected a clarifying question"
+            reason = "expected a focused clarifying question"
 
     return {
         "auto_pass": int(passed),
@@ -323,15 +326,22 @@ def main():
     parser.add_argument("--rerun", action="store_true", help="redo configurations that already have results")
     parser.add_argument("--summary", action="store_true", help="only rebuild the summary from saved results")
     parser.add_argument("--model", help="MLX model to answer with (default: Qwen3-1.7B); results get their own folder")
+    parser.add_argument("--test-file", type=Path, default=TEST_FILE, help="evaluate questions from this JSONL file")
+    parser.add_argument("--out-dir", type=Path, help="save results in this directory")
     args = parser.parse_args()
 
-    base_dir = OUT_DIR if not args.model else OUT_DIR.with_name(f"{OUT_DIR.name}_{args.model.split('/')[-1].lower()}")
+    base_dir = args.out_dir or OUT_DIR
+    if args.model and args.out_dir is None:
+        base_dir = OUT_DIR.with_name(f"{OUT_DIR.name}_{args.model.split('/')[-1].lower()}")
+    if args.test_file != TEST_FILE and args.out_dir is None:
+        base_dir = base_dir.with_name(f"{base_dir.name}_{args.test_file.stem}")
     out_dir = base_dir / "quick_test" if args.limit else base_dir   # quick tests never overwrite real results
     if not args.summary:
         unknown = [c for c in args.configs if c not in CONFIGS]
         if unknown:
             raise SystemExit(f"Unknown configuration(s) {unknown}. Choose from: {CONFIGS}")
-        rows = [json.loads(line) for line in TEST_FILE.open(encoding="utf-8") if line.strip()]
+        with args.test_file.open(encoding="utf-8") as test_file:
+            rows = [json.loads(line) for line in test_file if line.strip()]
         rows = rows[:args.limit] if args.limit else rows
         qwen, searcher = Qwen(model=args.model), Searcher("sections")   # loaded once, shared by every configuration
         for name in args.configs or CONFIGS:
