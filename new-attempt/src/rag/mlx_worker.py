@@ -12,13 +12,15 @@ Then it reads requests from stdin and writes one reply per line to stdout:
     out: {"answer": "..."}   or   {"error": "..."}
 """
 import json
+import os
 import sys
 
 import mlx.core as mx
 from mlx_lm import load, stream_generate
 from mlx_lm.sample_utils import make_sampler
 
-MODEL = "Qwen/Qwen3-1.7B-MLX-4bit"
+DEFAULT_MODEL = "Qwen/Qwen3-1.7B-MLX-4bit"
+MODEL = os.environ.get("QWEN_MODEL") or DEFAULT_MODEL   # e.g. QWEN_MODEL=Qwen/Qwen3-4B-MLX-4bit
 SEED = 0   # reset before every request, so the same prompt gives the same reply
 
 
@@ -26,7 +28,10 @@ def build_prompt(tokenizer, messages, close_thinking):
     prompt = tokenizer.apply_chat_template(
         messages, tokenize=False, add_generation_prompt=True, enable_thinking=False,
     )
-    if close_thinking and not prompt.rstrip().endswith("</think>"):
+    # Qwen3 thinks inside <think>...</think>; close that block so the answer starts at once.
+    # Other families (Gemma, Llama) have no such tags, so nothing is added for them.
+    uses_think_tags = "<think>" in (getattr(tokenizer, "chat_template", None) or "")
+    if close_thinking and uses_think_tags and not prompt.rstrip().endswith("</think>"):
         if not prompt.rstrip().endswith("<think>"):
             prompt += "<think>\n"
         prompt += "\n</think>\n\n"

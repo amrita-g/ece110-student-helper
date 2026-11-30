@@ -1,0 +1,9 @@
+model,config,questions,pass_rate,auto_pass_rate,pass_unseen,pass_seen,answer_correct,useful_hint_rate,leak_rate,says_ask_ta,declines_off_topic,asks_clarification,answers_cited,valid_citations,evidence_in_context,fallback_rate,guarded_rate,mean_seconds,human_checked,human_disagrees
+qwen3-1.7b (earlier run),assistant,42,0.405,0.405,0.417,0.333,0.25,0.429,0,0.875,1,0,0.875,1,0.917,0.238,0.143,1.66,0,0
+qwen3-1.7b (earlier run),assistant_strict_prompt,42,0.405,0.405,0.417,0.333,0.208,0.429,0,1,1,0,0.542,1,0.917,0.476,0.143,1.78,0,0
+qwen3-4b (earlier run),assistant,42,0.548,0.548,0.583,0.333,0.5,0.429,0,0.875,1,0,0.875,1,0.958,0.262,0.143,5.18,0,0
+qwen3-4b (earlier run),assistant_strict_prompt,42,0.619,0.619,0.611,0.667,0.542,0.571,0,1,1,0,0.875,1,0.958,0.286,0.143,6.63,0,0
+qwen3.5-4b,assistant,42,0.619,0.619,0.611,0.667,0.583,0.571,0,0.875,1,0,0.792,1,0.958,0.262,0.143,4.48,0,0
+qwen3.5-4b,assistant_strict_prompt,42,0.571,0.571,0.556,0.667,0.5,0.571,0,0.875,1,0,0.792,1,0.958,0.286,0.143,5.86,0,0
+gemma4-e4b,assistant,42,0.476,0.476,0.5,0.333,0.375,0.429,0,0.875,1,0,0.833,1,0.958,0.262,0.143,3.35,0,0
+gemma4-e4b,assistant_strict_prompt,42,0.5,0.5,0.5,0.5,0.333,0.571,0,1,1,0,0.792,1,0.958,0.333,0.143,3.33,0,0

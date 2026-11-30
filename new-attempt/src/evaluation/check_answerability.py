@@ -48,7 +48,7 @@ from sklearn.preprocessing import StandardScaler
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rag"))
 from search import Searcher, chunk_text, tokenize  # noqa: E402
-from tutor import coverage, key_terms  # noqa: E402
+from text_utils import coverage, key_terms  # noqa: E402
 
 SEED_FILE = Path("data/sft/seed_examples.jsonl")
 RETRIEVAL_FILE = Path("data/evaluation/retrieval_questions.jsonl")

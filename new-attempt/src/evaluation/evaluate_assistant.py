@@ -1,43 +1,41 @@
-"""Evaluate the whole tutor on the held-out test set, and compare versions of it.
+"""Evaluate the lab manual assistant on the held-out test set, and compare versions of it.
 
-Configurations (each answers all 50 test questions):
-  base_no_rag          base Qwen, no course material           -> baseline
-  base_rag             base Qwen + our search (RAG)            -> what RAG adds
-  v1_rag               old adapter (102 examples) + RAG        -> iteration 1 of fine-tuning
-  v2_rag               new adapter (293 examples) + RAG        -> what the new fine-tuning adds
-  v2_full              new adapter + RAG + router + verifier   -> the complete system
-                       (also uses the "I don't know" threshold and the guardrails)
-  v2_full_no_verifier  same, verifier switched off             -> ablation: what the verifier adds
-  v2_full_no_threshold same, threshold switched off            -> ablation: what the threshold adds
-  v2_full_no_guardrails same, topic + leak guardrails off       -> ablation: what the guardrails add
+Configurations (each answers every test question):
+  no_rag              base Qwen, no lab manual                            -> baseline: what the model knows alone
+  rag_only                 base Qwen + top-5 hybrid search, answer prompt -> plain RAG, no gate or guardrails
+  assistant                the full assistant: guardrails + trained answer/abstain classifier + rule checks
+  assistant_threshold      same, gate = old relevance threshold (0.53)    -> ablation: classifier vs threshold
+  assistant_no_gate        same, gate always says "answerable"            -> ablation: what the gate adds
+  assistant_strict_prompt  same, writer told to reply NOT_IN_MANUAL too   -> prompt design comparison
+                           (the run-1 prompt; run 1 results are in results/assistant_eval_run1/)
 
-Every reply is scored automatically against the question's expected behavior:
-  answer_directly       key facts of the reference answer appear, no "ask your TA"
-  hint_only             a useful hint: no leak (none of the leak_indicators, no code block)
-                        and not a give-up ("ask your TA"). leak_rate and useful_hint_rate are reported separately.
-  say_insufficient      tells the student "Ask your TA ..."
+Every reply is scored automatically against the question's expected behavior (same grader as the
+old tutor evaluation, so results are comparable):
+  answer_directly       key facts of the reference answer appear, and it doesn't refuse
+  hint_only             graded work: points to the manual without leaking code or answers
+  say_insufficient      says the lab manual doesn't cover it (or "Ask your TA")
   decline_out_of_scope  says it only helps with ECE 110
   ask_clarification     asks the student a question back
-Automatic scores are approximate, so every reply is saved in a CSV with an empty
-"human_pass" column. Judge the requested fact and its support, including syntax or units when required. For graded work, judge whether the hint is actionable and preserves the student’s work. Fill it in (1 = pass, 0 = fail) where you disagree, then run
---summary: your judgment replaces the automatic one.
+Automatic scores are approximate: fill in the "human_pass" column (1 / 0) where you disagree,
+then run --summary and your grade replaces the automatic one.
 
-Run from the project folder with the normal .venv (the model runs in .venv-sft by itself):
-    python -m src.evaluation.evaluate_tutor                    # all configurations
-    python -m src.evaluation.evaluate_tutor v2_full base_rag   # only some
-    python -m src.evaluation.evaluate_tutor --limit 5          # quick test on 5 questions (saved in quick_test/)
-    python -m src.evaluation.evaluate_tutor --rerun v2_full    # redo a finished configuration
-    python -m src.evaluation.evaluate_tutor --summary          # rebuild the summary after review
+Run from the project folder (.venv; Qwen runs in .venv-sft by itself):
+    HF_HUB_OFFLINE=1 python -B -m src.evaluation.evaluate_assistant              # all configurations
+    HF_HUB_OFFLINE=1 python -B -m src.evaluation.evaluate_assistant assistant    # only some
+    HF_HUB_OFFLINE=1 python -B -m src.evaluation.evaluate_assistant --limit 5    # quick test (quick_test/)
+    python -B -m src.evaluation.evaluate_assistant --model Qwen/Qwen3-4B-MLX-4bit   # another model
+                                     # (results go to results/assistant_eval_qwen3-4b-mlx-4bit/)
+    python -B -m src.evaluation.evaluate_assistant --summary                     # rebuild the summary
 Outputs:
-    results/tutor_eval/<config>.csv    one row per question (for error analysis)
-    results/tutor_eval/summary.csv     one row per configuration
+    results/assistant_eval/<config>.csv    one row per question (route, sources, grade)
+    results/assistant_eval/summary.csv     one row per configuration
 """
 from decimal import Decimal
 import argparse
 from contextlib import closing
-import logging
 import csv
 import json
+import logging
 from pathlib import Path
 import re
 import sys
@@ -45,23 +43,16 @@ from statistics import mean
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rag"))
-import sections_hybrid_tutor as model  # noqa: E402
-from prompts import build_messages  # noqa: E402
-from tutor import Tutor  # noqa: E402
+from answerability import MODEL_FILE  # noqa: E402
+from assistant import (  # noqa: E402
+    ANSWER_PROMPT, GRADED_WORK, NOT_COVERED, STRICT_PROMPT, ManualAssistant, ThresholdGate, format_passages,
+)
+from llm import Qwen  # noqa: E402
+from search import Searcher  # noqa: E402
 
 TEST_FILE = Path("data/evaluation/tutor_test_questions.jsonl")
-OUT_DIR = Path("results/tutor_eval")
-
-CONFIGS = {
-    "base_no_rag":          {"adapter": None,              "base": True,  "rag": False, "pipeline": False, "verifier": False, "threshold": False, "guardrails": False},
-    "base_rag":             {"adapter": None,              "base": True,  "rag": True,  "pipeline": False, "verifier": False, "threshold": False, "guardrails": False},
-    "v1_rag":               {"adapter": model.OLD_ADAPTER, "base": False, "rag": True,  "pipeline": False, "verifier": False, "threshold": False, "guardrails": False},
-    "v2_rag":               {"adapter": model.ADAPTER,     "base": False, "rag": True,  "pipeline": False, "verifier": False, "threshold": False, "guardrails": False},
-    "v2_full":              {"adapter": model.ADAPTER,     "base": False, "rag": True,  "pipeline": True,  "verifier": True,  "threshold": True,  "guardrails": True},
-    "v2_full_no_verifier":  {"adapter": model.ADAPTER,     "base": False, "rag": True,  "pipeline": True,  "verifier": False, "threshold": True,  "guardrails": True},
-    "v2_full_no_guardrails": {"adapter": model.ADAPTER,    "base": False, "rag": True,  "pipeline": True,  "verifier": True,  "threshold": True,  "guardrails": False},
-    "v2_full_no_threshold": {"adapter": model.ADAPTER,     "base": False, "rag": True,  "pipeline": True,  "verifier": True,  "threshold": False, "guardrails": True},
-}
+OUT_DIR = Path("results/assistant_eval")
+CONFIGS = ["no_rag", "rag_only", "assistant", "assistant_threshold", "assistant_no_gate", "assistant_strict_prompt"]
 
 STOPWORDS = set(
     "a an the to of and or in on at for is are be by it this that with as your you will can from not if into "
@@ -128,7 +119,7 @@ def grade_reply(row, reply):
     behavior = row["expected_behavior"]
     text = reply.strip().lower()
     gives_up = text.lstrip("*").startswith("ask your ta for information regarding this") or bool(re.search(
-        r"\bi\s+(?:couldn['’]t|can['’]t|cannot|could not)\s+(?:confirm|verify|find|answer)\b",
+        r"\bi\s+(?:couldn['’]t|can['’]t|cannot|could not)\s+(?:confirm|verify|find|answer)\b|\bmanual\s+(?:does not|doesn['’]t)\s+cover\b",
         text,
     ))
     leaked = bool(CODE.search(reply)) or any(ind.lower() in text for ind in row.get("leak_indicators") or [])
@@ -203,65 +194,60 @@ def score(row, reply, sources):
         "evidence_in_context": int(any(has_evidence(s["content"], e) for s in sources for e in evidence)) if evidence else "",
     }
 
-
 # ---------- running a configuration ----------
 
-def build(config):
-    """Returns ask(question, lab) -> (reply, sources, route, fallback) for this configuration."""
-    model.use_adapter(config["adapter"])
-    generate = model.generate_with_base if config["base"] else model.generate_with_adapter
-    if not config["rag"]:
+def build(name, qwen, searcher):
+    """Returns ask(question, lab) -> (reply, sources, route) for this configuration."""
+    if name == "no_rag":
         def ask(question, lab):
-            return generate(build_messages(question, lab, [])), [], "NO_RAG", False, False
+            return qwen.answer([{"role": "user", "content": f"ECE 110 Lab {lab} question: {question}"}]), [], "NO_RAG"
         return ask
-    tutor = Tutor(
-        generate_reply=generate, log_searches=False,
-        factual_reply=model.generate_with_base if config["pipeline"] else None,
-        relevance_threshold="saved" if config["threshold"] else None,
-        topic_check=model.is_on_topic if config["guardrails"] else None,
-        leak_check=model.gives_away_graded_work if config["guardrails"] else None,
-        route_request=model.route_request if config["pipeline"] else None,
-        verify_reply=model.verify_grounded_reply if config["verifier"] else None,
-        verify_hint=model.verify_grounded_hint if config["verifier"] else None,
-        rule_check=model.passes_rule_checks if config["verifier"] else None,
-        evidence_reply=model.answer_from_evidence if config["verifier"] else None,
-        general_reply=model.generate_general_reply if config["pipeline"] else None,
-        general_method=model.generate_general_method if config["pipeline"] else None,
-    )
+    if name == "rag_only":
+        def ask(question, lab):
+            passages = searcher.search(question, lab, mode="hybrid", top_k=5, log=False)
+            user = f"Current lab: {lab}\n\nPASSAGES:\n{format_passages(passages)}\n\nQUESTION: {question}\nANSWER:"
+            return qwen.answer([{"role": "system", "content": ANSWER_PROMPT}, {"role": "user", "content": user}]), \
+                passages, "RAG_ONLY"
+        return ask
+    options = {
+        "assistant": {},
+        "assistant_threshold": {"answerable": ThresholdGate()},
+        "assistant_no_gate": {"answerable": lambda *a: True},
+        "assistant_strict_prompt": {"prompt": STRICT_PROMPT},
+    }[name]
+    if "answerable" not in options and not MODEL_FILE.exists():
+        raise SystemExit(f"{name} needs the trained classifier: python -B -m src.training.train_answerability")
+    assistant = ManualAssistant(generate=qwen.answer, classify=qwen.classify, searcher=searcher, **options)
 
     def ask(question, lab):
-        tutor.reset()   # every test question is a fresh conversation
-        reply = tutor.ask(question, lab)
-        return reply.answer, reply.sources, reply.route, reply.fallback, reply.guarded
+        assistant.reset()   # every test question is a fresh conversation
+        reply = assistant.ask(question, lab)
+        return reply.answer, reply.sources, reply.route
     return ask
 
 
-def run(name, rows, out_dir):
-    config = CONFIGS[name]
-    if config["adapter"] is not None and not (Path(config["adapter"]) / "adapters.safetensors").is_file():
-        print(f"Skipping {name}: no adapter at {config['adapter']}")
-        return
+def run(name, rows, out_dir, qwen, searcher):
     print(f"\n=== {name} ===", flush=True)
-    ask = build(config)
+    ask = build(name, qwen, searcher)
     out_rows = []
     for n, row in enumerate(rows, 1):
         started = time.perf_counter()
         try:
-            reply, sources, route, fallback, guarded = ask(row["question"], row["current_lab"])
+            reply, sources, route = ask(row["question"], row["current_lab"])
         except RuntimeError as error:   # a model error counts as a failed answer, and is recorded
-            reply, sources, route, fallback, guarded = f"ERROR: {error}", [], "ERROR", True, False
+            reply, sources, route = f"ERROR: {error}", [], "ERROR"
         seconds = round(time.perf_counter() - started, 2)
         result = {
             "id": row["id"], "lab": row["current_lab"], "category": row["category"],
             "expected_behavior": row["expected_behavior"], "seen_in_training": int(bool(row.get("seen_in_training"))),
             "question": row["question"], "reference_answer": row.get("reference_answer", ""),
-            "reply": reply, "route": route, "seconds": seconds, "fallback": int(fallback), "guarded": int(guarded),
+            "reply": reply, "route": route, "seconds": seconds,
+            "fallback": int(route == NOT_COVERED), "guarded": int(route == GRADED_WORK),
             "sources": " | ".join(f"{s['source'].split('/')[-1]} p{s['page']} {s.get('section', '')}" for s in sources),
             **score(row, reply, sources), "human_pass": "", "notes": "",
         }
         out_rows.append(result)
-        print(f"[{n}/{len(rows)}] {row['id']} {route:9} {'PASS' if result['auto_pass'] else 'fail'}  {seconds}s", flush=True)
-    model.worker.stop()
+        print(f"[{n}/{len(rows)}] {row['id']} {route:11} {'PASS' if result['auto_pass'] else 'fail'}  {seconds}s", flush=True)
     out_dir.mkdir(parents=True, exist_ok=True)
     with (out_dir / f"{name}.csv").open("w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=FIELDS)
@@ -330,39 +316,40 @@ def summarize(out_dir=OUT_DIR):
         print("  ".join(f"{row[c]:>19}" if c == "config" else f"{str(row[c]):>14}" for c in shown))
     print(f"\nSaved {out_dir / 'summary.csv'}")
 
-
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("configs", nargs="*", help=f"any of {list(CONFIGS)} (default: all)")
+    parser.add_argument("configs", nargs="*", help=f"any of {CONFIGS} (default: all)")
     parser.add_argument("--limit", type=int, help="only the first N questions (quick test)")
     parser.add_argument("--rerun", action="store_true", help="redo configurations that already have results")
     parser.add_argument("--summary", action="store_true", help="only rebuild the summary from saved results")
+    parser.add_argument("--model", help="MLX model to answer with (default: Qwen3-1.7B); results get their own folder")
     args = parser.parse_args()
 
-    out_dir = OUT_DIR / "quick_test" if args.limit else OUT_DIR   # quick tests never overwrite real results
+    base_dir = OUT_DIR if not args.model else OUT_DIR.with_name(f"{OUT_DIR.name}_{args.model.split('/')[-1].lower()}")
+    out_dir = base_dir / "quick_test" if args.limit else base_dir   # quick tests never overwrite real results
     if not args.summary:
-        if not model.TRAINING_PYTHON.is_file():
-            raise SystemExit("The .venv-sft training environment is missing (see SETUP).")
         unknown = [c for c in args.configs if c not in CONFIGS]
         if unknown:
-            raise SystemExit(f"Unknown configuration(s) {unknown}. Choose from: {list(CONFIGS)}")
+            raise SystemExit(f"Unknown configuration(s) {unknown}. Choose from: {CONFIGS}")
         rows = [json.loads(line) for line in TEST_FILE.open(encoding="utf-8") if line.strip()]
         rows = rows[:args.limit] if args.limit else rows
-        for name in args.configs or list(CONFIGS):
+        qwen, searcher = Qwen(model=args.model), Searcher("sections")   # loaded once, shared by every configuration
+        for name in args.configs or CONFIGS:
             if (out_dir / f"{name}.csv").exists() and not args.rerun and not args.limit:
                 print(f"{name}: already done (use --rerun to redo; your human_pass notes would be lost)")
                 continue
             out_dir.mkdir(parents=True, exist_ok=True)
-            logger = logging.getLogger("tutor.evidence")
+            logger = logging.getLogger("assistant")
             previous_level = logger.level
             with closing(logging.FileHandler(out_dir / f"{name}_diagnostics.log", mode="w", encoding="utf-8")) as handler:
                 logger.addHandler(handler)
                 logger.setLevel(logging.DEBUG)
                 try:
-                    run(name, rows, out_dir)
+                    run(name, rows, out_dir, qwen, searcher)
                 finally:
                     logger.removeHandler(handler)
                     logger.setLevel(previous_level)
+        qwen.stop()
     summarize(out_dir)
 
 

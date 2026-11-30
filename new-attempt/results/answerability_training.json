@@ -1,0 +1,34 @@
+{
+  "questions": 230,
+  "covered": 189,
+  "not_covered": 41,
+  "threshold": 0.5,
+  "cross_validation": {
+    "balanced_accuracy": {
+      "mean": 0.857,
+      "std": 0.063
+    },
+    "auc": {
+      "mean": 0.928,
+      "std": 0.044
+    },
+    "not_covered_caught": {
+      "mean": 0.844,
+      "std": 0.104
+    },
+    "covered_refused": {
+      "mean": 0.13,
+      "std": 0.048
+    }
+  },
+  "standardized_weights": {
+    "dense_top1": -0.199,
+    "dense_gap": 1.051,
+    "dense_top3_mean": 0.638,
+    "bm25_top1": 0.987,
+    "bm25_per_term": 0.168,
+    "coverage_top3": 1.301,
+    "coverage_all": -0.028,
+    "key_terms": 1.013
+  }
+}

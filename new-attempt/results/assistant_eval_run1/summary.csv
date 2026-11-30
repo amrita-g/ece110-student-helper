@@ -1,0 +1,5 @@
+config,questions,pass_rate,auto_pass_rate,pass_unseen,pass_seen,answer_correct,useful_hint_rate,leak_rate,says_ask_ta,declines_off_topic,asks_clarification,answers_cited,valid_citations,evidence_in_context,fallback_rate,guarded_rate,mean_seconds,human_checked,human_disagrees
+no_rag,42,0.143,0.143,0.139,0.167,0.125,0.286,0,0,0,0.5,0,,0,0,0,4.76,0,0
+rag_only,42,0.214,0.214,0.194,0.333,0.292,0.286,0.429,0,0,0,0.625,1,0.958,0,0,2.9,0,0
+assistant,42,0.381,0.381,0.389,0.333,0.292,0.143,0,0.875,1,0,0.625,1,0.958,0.429,0.143,2.32,0,0
+assistant_no_gate,42,0.357,0.357,0.361,0.333,0.292,0.143,0,0.875,0,0,0.625,1,0.958,0.452,0.143,2.61,0,0

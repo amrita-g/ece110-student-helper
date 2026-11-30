@@ -1,0 +1,8 @@
+{
+  "model": "mlx-community/gemma-4-E4B-it-qat-4bit",
+  "configs": [
+    "assistant",
+    "assistant_strict_prompt"
+  ],
+  "minutes": 4.7
+}
