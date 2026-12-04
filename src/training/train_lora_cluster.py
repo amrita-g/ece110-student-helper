@@ -6,7 +6,7 @@ applies a chat template itself, so training and answering can't disagree on the 
 the first adapters start every reply with "Thinking Process: ..." and score 0.29 against the base model's 0.79.
 
 Before training it checks:
-  - the data has token ids and matches the Mac's tokenizer (data/sft/writer/tokenizer_check.json);
+  - the data has token ids and matches the Mac's tokenizer (data/train/writer/tokenizer_check.json);
   - the prompt ends with the closed think block, so the reply starts right after it.
 For every run it also WRITES ANSWERS: greedy replies to a few validation examples, from the untrained model and
 from the best checkpoint, with the same 300-token limit as the assistant. They are scored on finishing (stops
@@ -17,7 +17,7 @@ Default search: learning rate 5e-5, rank 8, Adam (the best setting of the first 
 32 layers (Qwen3.5-4B has 32, so 32 = all of them). Other settings: --layers, --lr, --rank.
 
 Files the cluster needs (same folder layout as the repository root):
-    data/sft/writer/train.jsonl, valid.jsonl, tokenizer_check.json
+    data/train/writer/train.jsonl, valid.jsonl, tokenizer_check.json
     src/training/train_lora_cluster.py, src/training/cluster/requirements.txt, src/training/cluster/train_writer.sbatch
 Run (from that folder):
     python -u src/training/train_lora_cluster.py --quick     # ~5-minute check that everything works
@@ -44,7 +44,7 @@ import time
 import torch
 
 HF_MODEL = "Qwen/Qwen3.5-4B"   # the full-precision model that mlx-community/Qwen3.5-4B-MLX-4bit was made from
-DATA = Path("data/sft/writer")
+DATA = Path("data/train/writer")
 RESULTS = Path("results/lora_writer_cluster2")
 RUNS_DIR = Path("models/lora_runs_cluster2")
 

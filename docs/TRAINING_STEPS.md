@@ -11,7 +11,7 @@ Charts need matplotlib in the normal environment (once):
 
 ## Step 1 — Test conversation memory (base model)
 
-`data/evaluation/conversation_tests.jsonl` has 11 conversations (23 turns). They cover follow-ups,
+`data/validation/conversation_tests.jsonl` has 11 conversations (23 turns). They cover follow-ups,
 answers to a clarifying question, new topics, off-topic messages and graded-work requests in the middle
 of a chat. Every turn is scored twice:
 
@@ -64,7 +64,7 @@ Print the fingerprint:
 
 How it's enforced:
 
-- Step 4 saves the fingerprint next to the training data (`data/sft/writer/writer_format.json`).
+- Step 4 saves the fingerprint next to the training data (`data/train/writer/writer_format.json`).
 - Every adapter keeps a copy.
 - `run_sft.py` refuses to train on data with an old fingerprint.
 - Evaluating an adapter whose fingerprint differs from the code prints a WARNING.
@@ -83,7 +83,7 @@ HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_assistant assist
 ```
 
 ```bash
-HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_assistant assistant --model mlx-community/Qwen3.5-4B-MLX-4bit --test-file data/evaluation/general_lab_manual_questions.jsonl --out-dir results/general_base
+HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_assistant assistant --model mlx-community/Qwen3.5-4B-MLX-4bit --test-file data/extra_testing_material/general_lab_manual_questions.jsonl --out-dir results/general_base
 ```
 
 Each folder gets `summary.png`: pass rate by expected behavior. The memory numbers from step 1 are the third
@@ -103,7 +103,7 @@ no_rag rag_only assistant_no_rerank
 HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.training.build_sft_data
 ```
 
-By default there's no length limit: the cluster GPU can handle every example. Results in `data/sft/writer/`:
+By default there's no length limit: the cluster GPU can handle every example. Results in `data/train/writer/`:
 
 - `train.jsonl`, `valid.jsonl`, `stats.json`;
 - `writer_format.json`;
@@ -121,7 +121,7 @@ By default there's no length limit: the cluster GPU can handle every example. Re
 Replace `NETID@CLUSTER` with your login, and `ece110` with any folder name you like there:
 
 ```bash
-rsync -avR data/sft/writer/train.jsonl data/sft/writer/valid.jsonl src/training/train_lora_cluster.py src/training/cluster/ NETID@CLUSTER:ece110/
+rsync -avR data/train/writer/train.jsonl data/train/writer/valid.jsonl src/training/train_lora_cluster.py src/training/cluster/ NETID@CLUSTER:ece110/
 ```
 
 `-R` keeps the same folder layout, so no paths need changing.
@@ -196,7 +196,7 @@ it", per run vs the base model.
 ### 5f. Final comparison: once, on the held-out sets
 
 ```bash
-HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_assistant assistant_lora --adapter models/writer-lora --model mlx-community/Qwen3.5-4B-MLX-4bit --test-file data/evaluation/general_lab_manual_questions.jsonl --out-dir results/general_lora
+HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_assistant assistant_lora --adapter models/writer-lora --model mlx-community/Qwen3.5-4B-MLX-4bit --test-file data/extra_testing_material/general_lab_manual_questions.jsonl --out-dir results/general_lora
 ```
 
 ```bash
@@ -218,8 +218,8 @@ The conversation command adds `assistant_lora` to the same `pass_by_role.png`, n
 | 1 | `results/conversation_eval/pass_by_role.png` | memory: turns passed per kind of turn, base vs LoRA |
 | 1 | `results/conversation_eval/turns_<config>.png` | every conversation, turn by turn |
 | 3 | `results/<folder>/summary.png` | pass rate by expected behavior, per configuration |
-| 4 | `data/sft/writer/lengths.png` | example lengths (what drives training memory) |
-| 4 | `data/sft/writer/composition.png` | what the training examples teach |
+| 4 | `data/train/writer/lengths.png` | example lengths (what drives training memory) |
+| 4 | `data/train/writer/composition.png` | what the training examples teach |
 | 5 | `results/lora_writer_cluster/<run>/curve.png` | training and validation loss, best checkpoint marked |
 | 5 | `results/lora_writer_cluster/curves.png` | validation loss of every setting |
 | 5 | `results/lora_writer/stage_b.png` | dev-set results: fine-tuned writers vs base model |

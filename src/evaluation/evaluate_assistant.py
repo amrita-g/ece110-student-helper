@@ -58,7 +58,7 @@ from search import Searcher  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from plots import summary_chart  # noqa: E402
 
-TEST_FILE = Path("data/evaluation/tutor_test_questions.jsonl")
+TEST_FILE = Path("data/validation/tutor_test_questions.jsonl")
 OUT_DIR = Path("results/assistant_eval")
 CONFIGS = ["no_rag", "rag_only", "assistant", "assistant_threshold", "assistant_no_gate", "assistant_strict_prompt",
            "assistant_no_rerank", "assistant_lora"]

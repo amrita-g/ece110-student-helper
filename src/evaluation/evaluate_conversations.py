@@ -1,6 +1,6 @@
 """Test the assistant's conversation memory: multi-turn conversations, scored turn by turn.
 
-Each conversation in data/evaluation/conversation_tests.jsonl is asked in order, in ONE session (memory on),
+Each conversation in data/validation/conversation_tests.jsonl is asked in order, in ONE session (memory on),
 and every turn is checked twice:
   answer   the same automatic grader as evaluate_assistant.py (expected behavior + answer checks)
   memory   did the assistant use the conversation when it should, and only then?
@@ -33,7 +33,7 @@ from assistant import asks_for_graded_work, is_followup  # noqa: E402
 from evaluate_assistant import grade_reply, make_assistant  # noqa: E402
 from plots import BAD, GOOD, MUTED, grouped_bars, pyplot  # noqa: E402
 
-TEST_FILE = Path("data/evaluation/conversation_tests.jsonl")
+TEST_FILE = Path("data/validation/conversation_tests.jsonl")
 OUT_DIR = Path("results/conversation_eval")
 MODEL = "mlx-community/Qwen3.5-4B-MLX-4bit"
 CONFIGS = ["assistant", "assistant_lora"]

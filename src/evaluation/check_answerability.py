@@ -15,7 +15,7 @@ Data (nothing new needs to be labeled):
   train / validation: the 230 labeled questions tune_threshold.py uses (seed examples + retrieval
                       benchmark), minus any question that also appears in the test set
                       -> repeated 5-fold stratified cross-validation
-  held-out test:      data/evaluation/tutor_test_questions.jsonl
+  held-out test:      data/validation/tutor_test_questions.jsonl
                       answer_directly / hint_only = covered by the manual (1)
                       say_insufficient / decline_out_of_scope = not covered (0)
                       ask_clarification is skipped (neither label fits)
@@ -50,9 +50,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rag"))
 from search import Searcher, chunk_text, tokenize  # noqa: E402
 from text_utils import coverage, key_terms  # noqa: E402
 
-SEED_FILE = Path("data/sft/seed_examples.jsonl")
-RETRIEVAL_FILE = Path("data/evaluation/retrieval_questions.jsonl")
-TEST_FILE = Path("data/evaluation/tutor_test_questions.jsonl")
+SEED_FILE = Path("data/train/seed_examples.jsonl")
+RETRIEVAL_FILE = Path("data/train/retrieval_questions.jsonl")
+TEST_FILE = Path("data/validation/tutor_test_questions.jsonl")
 THRESHOLD_FILE = Path("data/course_materials/relevance_threshold.json")
 OUT_DIR = Path("results/answerability_check")
 RERANKER = "BAAI/bge-reranker-base"

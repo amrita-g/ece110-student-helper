@@ -2,7 +2,7 @@
 
 Data: the labeled questions tune_threshold.py uses (seed examples + retrieval benchmark: covered = 1,
 not covered / off-topic = 0), minus every question that also appears in the held-out test set
-(data/evaluation/tutor_test_questions.jsonl), so the assistant's evaluation stays fair.
+(data/validation/tutor_test_questions.jsonl), so the assistant's evaluation stays fair.
 Model: standardized features -> logistic regression with balanced class weights (the classes are
 imbalanced: about 4 covered questions for every not-covered one). Probability threshold 0.5.
 Validation: repeated stratified 5-fold cross-validation, reported before the final fit on all data.
@@ -28,9 +28,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rag"))
 from answerability import FEATURES, MODEL_FILE, features  # noqa: E402
 from search import Searcher  # noqa: E402
 
-SEED_FILE = Path("data/sft/seed_examples.jsonl")
-RETRIEVAL_FILE = Path("data/evaluation/retrieval_questions.jsonl")
-TEST_FILE = Path("data/evaluation/tutor_test_questions.jsonl")
+SEED_FILE = Path("data/train/seed_examples.jsonl")
+RETRIEVAL_FILE = Path("data/train/retrieval_questions.jsonl")
+TEST_FILE = Path("data/validation/tutor_test_questions.jsonl")
 REPORT = Path("results/answerability_training.json")
 COVERED = {"answer_directly": 1, "hint_only": 1, "say_insufficient": 0, "decline_out_of_scope": 0}
 THRESHOLD = 0.5

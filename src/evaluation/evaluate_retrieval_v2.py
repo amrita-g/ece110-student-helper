@@ -13,7 +13,7 @@ Run from the project's main folder:
     python -m src.evaluation.evaluate_retrieval_v2
     python -m src.evaluation.evaluate_retrieval_v2 --chunking-only
     python -m src.evaluation.evaluate_retrieval_v2 --chunks sections --methods hybrid rerank \
-        --questions data/evaluation/general_lab_manual_questions.jsonl
+        --questions data/extra_testing_material/general_lab_manual_questions.jsonl
 The full benchmark writes results/retrieval_summary.csv. Chunking-only checks all
 lab-eligible chunks and writes per-question results to results/chunking_coverage.csv.
 """
@@ -29,7 +29,7 @@ from time import perf_counter
 
 from src.rag.search import CHUNK_FILES, Searcher
 
-QUESTIONS_FILE = Path("data/evaluation/retrieval_questions.jsonl")
+QUESTIONS_FILE = Path("data/train/retrieval_questions.jsonl")
 OUTPUT_FILE = Path("results/retrieval_summary.csv")
 COVERAGE_FILE = Path("results/chunking_coverage.csv")
 TOP_K = 5

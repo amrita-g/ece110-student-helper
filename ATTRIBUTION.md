@@ -24,7 +24,7 @@ See [local dependencies](requirements.txt) and [cluster dependencies](src/traini
 ## Materials and datasets
 
 - The course materials are Duke ECE 110 Lab 0–3 handouts and a Lab 3 slide deck. The [source manifest](data/course_materials/manifest.csv) lists the files and their lab scope. The course materials retain their original ownership.
-- The team curated the [training seed examples](data/sft/seed_examples.jsonl) and the test questions in [data/evaluation](data/evaluation). The [writer data builder](src/training/build_sft_data.py) assembles the training inputs and separates training and validation. The [writer data statistics](data/sft/writer/stats.json) document filtering and synthetic hard negatives.
+- The team curated the [training seed examples](data/train/seed_examples.jsonl) and the evaluation questions in [data/validation](data/validation), [data/test](data/test) and [data/extra_testing_material](data/extra_testing_material). The [writer data builder](src/training/build_sft_data.py) assembles the training inputs and separates training and validation. The [writer data statistics](data/train/writer/stats.json) document filtering and synthetic hard negatives.
 
 ## AI-assisted development
 

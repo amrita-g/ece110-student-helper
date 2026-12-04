@@ -22,14 +22,15 @@ Guarding the evaluation: seed questions too similar to any evaluation question (
 dropped, so test scores aren't inflated by training on near-copies.
 
 Split: 85% train / 15% valid, stratified by (lab, behavior); a hard negative goes to the same split as the
-seed it came from. The test sets are the evaluation files in data/evaluation/ (never trained on).
+seed it came from. The evaluation questions in data/validation/, data/test/ and data/extra_testing_material/
+are never trained on.
 
 Run from the project folder (normal .venv, after downloading the reranker once):
     HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.training.build_sft_data                    # every example (GPU)
     HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.training.build_sft_data --max-tokens 2600  # fits a 16 GB Mac better
-    HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.training.build_sft_data --negatives 0 --out data/sft/writer_no_neg
-Input:  data/sft/seed_examples.jsonl
-Output: data/sft/writer/train.jsonl, valid.jsonl, split.json, stats.json,
+    HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.training.build_sft_data --negatives 0 --out data/train/writer_no_neg
+Input:  data/train/seed_examples.jsonl
+Output: data/train/writer/train.jsonl, valid.jsonl, split.json, stats.json,
         writer_format.json (the input format the data was built with: prompt, layout, memory, search),
         lengths.png (example lengths) and composition.png (what kinds of examples, per split)
 """
@@ -49,10 +50,11 @@ from chat_format import WRITER_MODEL, tokenizer_check, training_ids  # noqa: E40
 from search import Searcher  # noqa: E402
 from text_utils import coverage  # noqa: E402
 
-SEED_FILE = Path("data/sft/seed_examples.jsonl")
-OUTPUT_DIR = Path("data/sft/writer")
-EVAL_DIR = Path("data/evaluation")
-SEARCH_ONLY_SETS = {"retrieval_questions.jsonl"}
+SEED_FILE = Path("data/train/seed_examples.jsonl")
+OUTPUT_DIR = Path("data/train/writer")
+# Every folder of evaluation questions. data/train/retrieval_questions.jsonl isn't here: it only scores the search
+# (which fine-tuning the writer doesn't change), and the V1 seeds were written from it.
+EVAL_DIRS = [Path("data/validation"), Path("data/test"), Path("data/extra_testing_material")]
 VALID_SHARE = 0.15
 SPLIT_SEED = 110
 NEGATIVE_SHARE = 0.35
@@ -96,12 +98,9 @@ def load_seed():
 
 
 def evaluation_questions():
-    """Questions of every answer evaluation set. retrieval_questions.jsonl only scores the search (which
-    fine-tuning the writer doesn't change), and the V1 seeds were written from it, so it isn't checked."""
+    """Questions of every answer evaluation set (validation, test and extra testing material)."""
     questions = []
-    for path in sorted(EVAL_DIR.glob("*.jsonl")):
-        if path.name in SEARCH_ONLY_SETS:
-            continue
+    for path in sorted(p for folder in EVAL_DIRS for p in folder.glob("*.jsonl")):
         for line in path.open(encoding="utf-8"):
             if line.strip():
                 row = json.loads(line)

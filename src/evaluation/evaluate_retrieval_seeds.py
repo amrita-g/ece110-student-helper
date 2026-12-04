@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rag"))
 from prompts import followup_search_query  # noqa: E402
 from search import Searcher  # noqa: E402
 
-SEED_FILE = Path("data/sft/seed_examples.jsonl")
+SEED_FILE = Path("data/train/seed_examples.jsonl")
 RESULTS = Path("results")
 TOP_K = 5
 

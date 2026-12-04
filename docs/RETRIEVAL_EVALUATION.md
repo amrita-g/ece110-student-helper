@@ -3,7 +3,7 @@
 ## Retrieval: Chunking and Search Method Comparison
 
 We compared two chunking strategies and three search methods on the same
-50 hand-written test questions (`data/evaluation/retrieval_questions.jsonl`).
+50 hand-written test questions (`data/train/retrieval_questions.jsonl`).
 Each question records the exact sentence(s) in the lab manual that answer it.
 
 - **Chunking:** page-based (`process_pdfs_pages.py`, 68 chunks) vs.

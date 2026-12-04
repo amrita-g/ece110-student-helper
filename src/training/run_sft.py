@@ -43,11 +43,11 @@ import sys
 import time
 
 MODEL = "mlx-community/Qwen3.5-4B-MLX-4bit"
-DATA = Path("data/sft/writer")
+DATA = Path("data/train/writer")
 RUNS_DIR = Path("models/lora_runs")
 FINAL_ADAPTER = Path("models/writer-lora")
 RESULTS = Path("results/lora_writer")
-DEV_SET = Path("data/evaluation/tutor_test_questions.jsonl")
+DEV_SET = Path("data/validation/tutor_test_questions.jsonl")
 SEARCH_PYTHON = Path(".venv/bin/python")   # the evaluation needs the search packages
 FORMAT_FILE = "writer_format.json"         # written by build_sft_data.py; copied into every adapter folder
 
