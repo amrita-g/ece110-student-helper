@@ -39,29 +39,7 @@ MODEL_NAME = "BAAI/bge-small-en-v1.5"
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 LOG_FILE = "results/search_log.jsonl"
 RRF_K = 60        # standard constant for Reciprocal Rank Fusion
-MODES = ["dense", "bm25", "hybrid", "rerank"]
-
-# rerank: hybrid search picks RERANK_CANDIDATES chunks, then a cross-encoder reads the question and each
-# chunk TOGETHER and re-orders them. Slower than the embeddings (which compare two separate vectors), so it
-# only sees the shortlist. Downloaded once (about 1.1 GB): see the run instructions in the README.
-RERANK_MODEL = "BAAI/bge-reranker-base"
-RERANK_CANDIDATES = 20
-
-# Abbreviations students type that the manual spells out (or the other way round). The full words are
-# added to the search query, so "what does tx mean" also finds "transmit". Whole words only.
-ABBREVIATIONS = {
-    "tx": "transmit", "rx": "receive", "pot": "potentiometer", "pots": "potentiometers", "gnd": "ground",
-    "pwm": "pulse width modulation", "cw": "clockwise", "ccw": "counterclockwise", "dmm": "multimeter",
-    "kvl": "Kirchhoff's voltage law", "kcl": "Kirchhoff's current law", "vcc": "5V power",
-    "ir": "infrared", "mega": "ATMEGA 2560",
-}
-ABBREVIATION = re.compile(r"\b(" + "|".join(ABBREVIATIONS) + r")\b", re.IGNORECASE)
-
-
-def expand_abbreviations(question):
-    """'what do tx and rx mean' -> 'what do tx and rx mean (transmit receive)'."""
-    extra = list(dict.fromkeys(ABBREVIATIONS[m.lower()] for m in ABBREVIATION.findall(question)))
-    return f"{question} ({' '.join(extra)})" if extra else question
+MODES = ["dense", "bm25", "hybrid"]
 
 
 def tokenize(text):
@@ -96,22 +74,6 @@ class Searcher:
 
         # 3. Keyword search: BM25 index (builds in well under a second, so no need to save it)
         self.bm25 = BM25Okapi([tokenize(chunk_text(c)) for c in self.chunks])
-
-        # 4. Reranker: loaded the first time mode="rerank" is used
-        self._reranker = None
-
-    @property
-    def reranker(self):
-        """The cross-encoder, or False if it can't be loaded (then rerank falls back to hybrid, with a warning)."""
-        if self._reranker is None:
-            try:
-                from sentence_transformers import CrossEncoder
-                self._reranker = CrossEncoder(RERANK_MODEL, max_length=512)
-            except Exception as error:   # not downloaded yet and offline, or no network
-                print(f"WARNING: reranker {RERANK_MODEL} could not be loaded ({type(error).__name__}); "
-                      "rerank searches use plain hybrid search. Download it once without HF_HUB_OFFLINE=1.")
-                self._reranker = False
-        return self._reranker
 
     # ---------- setup ----------
 
@@ -170,8 +132,6 @@ class Searcher:
         """Return the top_k chunks as a list of dicts: chunk fields + 'score' + 'mode'."""
         if mode not in MODES:
             raise ValueError(f"mode must be one of {MODES}")
-        asked = question
-        question = expand_abbreviations(question)
 
         # Lab-aware scope: only chunks from the current lab or earlier ones
         allowed = [i for i, c in enumerate(self.chunks) if min(c["lab_ids"]) <= current_lab]
@@ -194,25 +154,16 @@ class Searcher:
             scores = self.dense_scores(question)
         elif mode == "bm25":
             scores = self.bm25_scores(question)
-        else:  # hybrid, and the shortlist for rerank
+        else:  # hybrid
             scores = self.rrf_scores(
                 [rank(self.dense_scores(question)), rank(self.bm25_scores(question))],
                 len(self.chunks),
             )
 
-        order = rank(scores)
-        if mode == "rerank" and self.reranker:
-            shortlist = order[:RERANK_CANDIDATES]
-            pair_scores = self.reranker.predict([(question, chunk_text(self.chunks[i])) for i in shortlist],
-                                                show_progress_bar=False)
-            scores = np.full(len(self.chunks), -np.inf)
-            scores[shortlist] = pair_scores
-            order = sorted(shortlist, key=lambda i: scores[i], reverse=True)
-
-        results = [{**self.chunks[i], "score": float(scores[i]), "mode": mode} for i in order[:top_k]]
+        results = [{**self.chunks[i], "score": float(scores[i]), "mode": mode} for i in rank(scores)[:top_k]]
 
         if log:
-            self._log(asked, current_lab, mode, results)
+            self._log(question, current_lab, mode, results)
         return results
 
     def _log(self, question, current_lab, mode, results):

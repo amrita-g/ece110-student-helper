@@ -1,7 +1,7 @@
 #!/bin/bash
 # Slurm job for the writer LoRA settings search. Submit from the project folder (the one holding data/ and src/):
-#     sbatch cluster/train_writer.sbatch            # whole search (7 runs)
-#     sbatch cluster/train_writer.sbatch --quick    # 2-minute check
+#     sbatch src/training/cluster/train_writer.sbatch            # whole search (7 runs)
+#     sbatch src/training/cluster/train_writer.sbatch --quick    # 2-minute check
 # Check your cluster's documentation for the partition name and GPU request syntax, and edit the lines below.
 #SBATCH --job-name=writer-lora
 #SBATCH --partition=compsci-gpu      # Duke CS GPU partition

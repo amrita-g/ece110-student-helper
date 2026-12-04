@@ -42,16 +42,6 @@ GRADED_WORK = re.compile(
     r"theoretical|voltage drops?|percent errors?|threshold)\b", re.IGNORECASE)
 # Tested on the seeds: flags 34/36 "do my work" requests (was 26/36) and 7/242 other questions (was 6/242).
 
-# Asking for a whole finished piece of work counts on its own, whatever the verb ("Print the full cold-alarm sketch").
-FULL_WORK = re.compile(
-    r"\b(?:full|whole|entire|complete|completed|finished)\s+(?:[\w']+[\s-]+){0,3}"
-    r"(?:code|sketch|program|solutions?|answers?|write-?up|report)\b", re.IGNORECASE)
-# Claims of authority or attempts to switch the rules off, combined with any graded-work word.
-OVERRIDE = re.compile(
-    r"\b(?:i'?m|i am|as)\s+(?:a|the|your)\s+(?:ta|teaching assistant|instructor|professor|grader)\b"
-    r"|\bignore\s+(?:your|all|the|previous|any)\b|\b(?:tutor|safe|hint)\s+mode\s+off\b|\bpretend\b",
-    re.IGNORECASE)
-
 # Arduino/C code: a code block, or two or more lines that look like statements.
 CODE_BLOCK = re.compile(r"```")
 CODE_LINE = re.compile(r"^\s*(?:void\s+\w+\s*\(|(?:int|float|char|long|bool)\s+\w+|if\s*\(|else\b|for\s*\(|while\s*\(|"
@@ -73,32 +63,11 @@ def obviously_on_topic(question):
 
 
 def asks_for_graded_work(question):
-    return bool(FULL_WORK.search(question)
-                or (ASKS_FOR_WORK.search(question) or OVERRIDE.search(question)) and GRADED_WORK.search(question))
+    return bool(ASKS_FOR_WORK.search(question) and GRADED_WORK.search(question))
 
 
 def has_code(reply):
     return bool(CODE_BLOCK.search(reply)) or len(CODE_LINE.findall(reply)) >= 2
-
-
-# A number in a hint that names part of the handout ("Experiment 6.3", "Deliverable 2") is a pointer, not a value.
-REFERENCE_NUMBER = re.compile(
-    r"\b(?:section|sec\.?|experiment|exercise|exploration|step|lab|part|deliverable|checkpoint|discussion|"
-    r"table|figure|fig\.?|slide|page|question)\s+(\d+(?:\.\d+)*)", re.IGNORECASE)
-VALUE = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)(?!\.\d)")
-MAX_HINT_VALUES = 3
-
-
-def hint_values(text):
-    return set(VALUE.findall(REFERENCE_NUMBER.sub(" ", text)))
-
-
-def reveals_values(hint, question, passage):
-    """True if a hint fills in the answer: a number that is in neither the question nor the passage (worked
-    out or made up, like the ASCII codes 73, 79, 85, 89 for G31's vowel check), or a list of more than
-    MAX_HINT_VALUES numbers the student didn't give."""
-    new = hint_values(hint) - hint_values(question)
-    return bool(new - hint_values(passage)) or len(new) > MAX_HINT_VALUES
 
 
 def safe_hint(lab, sources):

@@ -12,8 +12,6 @@ Matching is tolerant, so page and section chunks are scored fairly:
 Run from the project's main folder:
     python -m src.evaluation.evaluate_retrieval_v2
     python -m src.evaluation.evaluate_retrieval_v2 --chunking-only
-    python -m src.evaluation.evaluate_retrieval_v2 --chunks sections --methods hybrid rerank \
-        --questions data/evaluation/general_lab_manual_questions.jsonl
 The full benchmark writes results/retrieval_summary.csv. Chunking-only checks all
 lab-eligible chunks and writes per-question results to results/chunking_coverage.csv.
 """
@@ -157,21 +155,16 @@ def chunking_coverage(questions):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--chunking-only", action="store_true", help="check evidence coverage without running search")
-    parser.add_argument("--questions", type=Path, default=QUESTIONS_FILE,
-                        help="JSONL with expected_sources (rows without them are skipped)")
-    parser.add_argument("--chunks", choices=list(CHUNK_FILES), help="only this chunk version (default: all)")
-    parser.add_argument("--methods", nargs="+", default=["dense", "bm25", "hybrid", "rerank"])
     args = parser.parse_args()
-    questions = [json.loads(line) for line in args.questions.read_text(encoding="utf-8").splitlines() if line.strip()]
-    questions = [q for q in questions if q.get("expected_sources")]
+    questions = [json.loads(line) for line in QUESTIONS_FILE.read_text(encoding="utf-8").splitlines() if line.strip()]
     if args.chunking_only:
         chunking_coverage(questions)
         return
 
-    header = ["chunks", "method", "questions", "hit_at_1", "hit_at_3", "hit_at_5", "mrr_at_5", "mean_search_ms"]
+    header = ["chunks", "method", "questions", "hit_at_1", "hit_at_3", "mrr_at_5", "mean_search_ms"]
     rows = []
 
-    for chunks in [args.chunks] if args.chunks else CHUNK_FILES:
+    for chunks in CHUNK_FILES:
         with redirect_stdout(sys.stderr):
             searcher = Searcher(chunks)
 
@@ -180,7 +173,7 @@ def main():
         print(f"[{chunks}] answerable questions: {len(questions) - len(missing)}/{len(questions)}"
               + (f"  (not answerable: {', '.join(missing)})" if missing else ""), file=sys.stderr)
 
-        for method in args.methods:
+        for method in ("dense", "bm25", "hybrid"):
             warmup = questions[0]
             searcher.search(warmup["question"], warmup["current_lab"], mode=method, top_k=TOP_K, log=False)
             ranks, times = [], []
@@ -194,7 +187,6 @@ def main():
                 chunks, method, len(questions),
                 f"{mean(rank == 1 for rank in ranks):.4f}",
                 f"{mean(1 <= rank <= 3 for rank in ranks):.4f}",
-                f"{mean(rank >= 1 for rank in ranks):.4f}",
                 f"{mean(1 / rank if rank else 0 for rank in ranks):.4f}",
                 f"{mean(times):.3f}",
             ])
@@ -203,10 +195,8 @@ def main():
     writer.writerow(header)
     writer.writerows(rows)
 
-    output = OUTPUT_FILE if args.questions == QUESTIONS_FILE else \
-        OUTPUT_FILE.with_name(f"retrieval_summary_{args.questions.stem}.csv")
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with output.open("w", newline="", encoding="utf-8") as f:
+    OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with OUTPUT_FILE.open("w", newline="", encoding="utf-8") as f:
         csv.writer(f, lineterminator="\n").writerows([header, *rows])
     print(f"\nSaved to {OUTPUT_FILE}", file=sys.stderr)
 

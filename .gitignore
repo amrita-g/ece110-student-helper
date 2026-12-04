@@ -245,12 +245,14 @@ models/weights/
 chroma_db/
 faiss_index/
 
-# macOS
+# macOS and local environments
 .DS_Store
-EOF.venv/
-.venv-sft/
+.venv-sft
+.venv-sft.backup-*/
+.venv-cluster/
 __pycache__/
 *.pyc
 
-# local folder for files waiting to be deleted
-_to_delete/
+# Local cluster transport files and adapter copies
+/experiments/cluster-exports/cluster_upload.zip
+/experiments/cluster-exports/adapters.safetensors 2

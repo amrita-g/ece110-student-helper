@@ -252,5 +252,5 @@ EOF.venv/
 __pycache__/
 *.pyc
 
-# venv links in new-attempt/ (symlinks are not matched by ".venv-sft/")
-.venv-sft
+# local folder for files waiting to be deleted
+_to_delete/

@@ -1,6 +1,6 @@
 # From memory test to fine-tuned writer: steps 1â€“5
 
-Run every command from the `new-attempt` folder. Each step saves CSV files and PNG charts for the report.
+Run local commands from the repository root, `ece110-student-helper`. Each step saves CSV files and PNG charts for the report.
 Charts need matplotlib in the normal environment (once):
 
 ```bash
@@ -121,7 +121,7 @@ By default there's no length limit: the cluster GPU can handle every example. Re
 Replace `NETID@CLUSTER` with your login, and `ece110` with any folder name you like there:
 
 ```bash
-rsync -avR data/sft/writer/train.jsonl data/sft/writer/valid.jsonl src/training/train_lora_cluster.py cluster/ NETID@CLUSTER:ece110/
+rsync -avR data/sft/writer/train.jsonl data/sft/writer/valid.jsonl src/training/train_lora_cluster.py src/training/cluster/ NETID@CLUSTER:ece110/
 ```
 
 `-R` keeps the same folder layout, so no paths need changing.
@@ -132,7 +132,7 @@ Run these on the cluster's login node. Your cluster may first need `module load 
 `module load cuda`: check its docs.
 
 ```bash
-cd ece110 && python3 -m venv .venv-cluster && source .venv-cluster/bin/activate && pip install -r cluster/requirements.txt
+cd ece110 && python3 -m venv .venv-cluster && source .venv-cluster/bin/activate && pip install -r src/training/cluster/requirements.txt
 ```
 
 Download the model (about 9 GB) on the login node, because compute nodes may have no internet:
@@ -141,12 +141,12 @@ Download the model (about 9 GB) on the login node, because compute nodes may hav
 hf download Qwen/Qwen3.5-4B
 ```
 
-Then open `cluster/train_writer.sbatch` and set the partition / GPU lines for your cluster.
+Then open `src/training/cluster/train_writer.sbatch` and set the partition / GPU lines for your cluster.
 
 ### 5c. Quick check (about 2 minutes), then the full search
 
 ```bash
-sbatch cluster/train_writer.sbatch --quick
+sbatch src/training/cluster/train_writer.sbatch --quick
 ```
 
 ```bash
@@ -157,7 +157,7 @@ If the quick run finishes, start the full search. It has 7 runs (learning rate â
 each run ends early once validation loss stops improving.
 
 ```bash
-sbatch cluster/train_writer.sbatch
+sbatch src/training/cluster/train_writer.sbatch
 ```
 
 On the cluster, `results/lora_writer_cluster/` collects:
@@ -166,7 +166,7 @@ On the cluster, `results/lora_writer_cluster/` collects:
 - `curves.png`: all validation curves together;
 - `<run>/curve.png`: each run's training and validation curves.
 
-### 5d. Bring the results back (run on the Mac, in `new-attempt`)
+### 5d. Bring the results back on the Mac from the repository root
 
 ```bash
 rsync -avR NETID@CLUSTER:ece110/./results/lora_writer_cluster NETID@CLUSTER:ece110/./models/lora_runs_cluster .

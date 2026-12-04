@@ -16,9 +16,9 @@ A run whose answers fail these checks is flagged in the log and in summary.csv, 
 Default search: learning rate 5e-5, rank 8, Adam (the best setting of the first search), on the last 16, 24 and
 32 layers (Qwen3.5-4B has 32, so 32 = all of them). Other settings: --layers, --lr, --rank.
 
-Files the cluster needs (same folder layout as new-attempt/):
+Files the cluster needs (same folder layout as the repository root):
     data/sft/writer/train.jsonl, valid.jsonl, tokenizer_check.json
-    src/training/train_lora_cluster.py, cluster/requirements.txt, cluster/train_writer.sbatch
+    src/training/train_lora_cluster.py, src/training/cluster/requirements.txt, src/training/cluster/train_writer.sbatch
 Run (from that folder):
     python -u src/training/train_lora_cluster.py --quick     # ~5-minute check that everything works
     python -u src/training/train_lora_cluster.py             # the layer sweep
@@ -473,7 +473,7 @@ def main():
         args.iters, args.eval_every, args.patience, n_checks = 10, 5, 99, 3
         args.layers = args.layers[:1]
     if not torch.cuda.is_available():
-        raise SystemExit("No CUDA GPU found: run this on a GPU node (see cluster/train_writer.sbatch).")
+        raise SystemExit("No CUDA GPU found: run this on a GPU node (see src/training/cluster/train_writer.sbatch).")
     RESULTS.mkdir(parents=True, exist_ok=True)
 
     from transformers import AutoConfig, AutoTokenizer

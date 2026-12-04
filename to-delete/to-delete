@@ -1,0 +1,16 @@
+ECE 110 cleanup inventory
+
+ece110-old-attempt/
+  Superseded root application, course data and evaluation copies, setup and attribution files,
+  empty app/notebook/video placeholders, and the old local environment backup.
+
+ece110-redundant/
+  Empty app and notebook placeholders and Finder metadata from the promoted project.
+  The empty new-attempt wrapper can also be removed after the root move is verified.
+
+Keep in the active ece110-student-helper repository:
+  cluster/, cluster_results/, cluster_results2/, models/, data/sft/, results/lora_writer/,
+  results/lora_writer_quick/, results/training/, and experiments/legacy-lora/.
+  The base-vs-LoRA evaluations are linked in the root README.
+
+These are local staging folders; nothing here was permanently deleted.
