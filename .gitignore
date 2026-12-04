@@ -256,3 +256,6 @@ __pycache__/
 # Local cluster transport files and adapter copies
 /experiments/cluster-exports/cluster_upload.zip
 /experiments/cluster-exports/adapters.safetensors 2
+
+!results/**/*.log
+!models/lora_runs/**/*.safetensors
