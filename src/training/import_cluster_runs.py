@@ -10,7 +10,7 @@ Every converted adapter is loaded into the MLX model to check that each weight h
 Then the 4-bit MLX model with the adapter writes answers to a few validation examples, from exactly the prompt
 the assistant sends (chat_format.writer_prompt), with the assistant's 300-token limit. They are scored like on the
 cluster (finishes by itself, no thinking out loud, NOT_IN_MANUAL right, cites [n]) and saved to
-results/lora_writer/gpu_<run>/mac_answers.jsonl; an adapter that fails is not imported for stage B. This catches a
+results/6_lora_writer/gpu_<run>/mac_answers.jsonl; an adapter that fails is not imported for stage B. This catches a
 conversion mistake or a 4-bit model that behaves differently from the full-precision one in a minute, not after
 an hour of stage B.
 
@@ -20,8 +20,8 @@ then:
     .venv-sft/bin/python src/training/run_sft.py --stage task       # stage B: dev-set pass rate, picks the winner
 Check an adapter already in models/lora_runs/ again:
     .venv-sft/bin/python src/training/import_cluster_runs.py --check models/lora_runs/gpu_<run>
-Each run gets the prefix gpu_ (models/lora_runs/gpu_<run>/, results/lora_writer/gpu_<run>/) and a row in
-results/lora_writer/summary.csv, next to any runs trained on the Mac.
+Each run gets the prefix gpu_ (models/lora_runs/gpu_<run>/, results/6_lora_writer/gpu_<run>/) and a row in
+results/6_lora_writer/summary.csv, next to any runs trained on the Mac.
 """
 import argparse
 import csv

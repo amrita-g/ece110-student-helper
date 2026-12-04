@@ -7,7 +7,7 @@ This uses ~230 questions written separately from retrieval_questions.jsonl (a se
 Follow-up questions are searched the way the tutor searches them (earlier questions + new one).
 No language model is needed. Run from the project folder (.venv):
     python -m src.evaluation.evaluate_retrieval_seeds
-Writes results/retrieval_seeds_summary.csv and results/retrieval_seeds_misses.csv (the misses, for hand review).
+Writes results/2_retrieval/retrieval_seeds_summary.csv and results/2_retrieval/retrieval_seeds_misses.csv (the misses, for hand review).
 """
 from collections import defaultdict
 from contextlib import redirect_stdout

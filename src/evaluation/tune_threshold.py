@@ -17,9 +17,9 @@ Run from the project folder (.venv):
     python -m src.evaluation.tune_threshold
 Writes:
     data/course_materials/relevance_threshold.json   (the tutor reads this)
-    results/threshold_tuning.csv                     (every threshold tried)
-    results/threshold_scores.csv                     (every question's score)
-    results/threshold_histogram.png                  (if matplotlib is installed)
+    results/3_answer_gate/threshold_tuning.csv                     (every threshold tried)
+    results/3_answer_gate/threshold_scores.csv                     (every question's score)
+    results/3_answer_gate/threshold_histogram.png                  (if matplotlib is installed)
 """
 import csv
 import json
@@ -78,11 +78,11 @@ def main():
     best = max(allowed, key=lambda r: r["threshold"]) if allowed else rows[0]
 
     Path("results").mkdir(exist_ok=True)
-    with open("results/threshold_tuning.csv", "w", newline="") as file:
+    with open("results/3_answer_gate/threshold_tuning.csv", "w", newline="") as file:
         writer = csv.DictWriter(file, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    with open("results/threshold_scores.csv", "w", newline="", encoding="utf-8") as file:
+    with open("results/3_answer_gate/threshold_scores.csv", "w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)
         writer.writerow(["lab", "should_answer", "relevance", "question"])
         writer.writerows(sorted(((lab, int(g), round(s, 4), q) for q, lab, g, s in scored), key=lambda r: r[2]))
@@ -119,8 +119,8 @@ def main():
     ax.spines[["top", "right"]].set_visible(False)
     ax.legend(frameon=False)
     fig.tight_layout()
-    fig.savefig("results/threshold_histogram.png", dpi=150)
-    print("Saved results/threshold_histogram.png")
+    fig.savefig("results/3_answer_gate/threshold_histogram.png", dpi=150)
+    print("Saved results/3_answer_gate/threshold_histogram.png")
 
 
 if __name__ == "__main__":

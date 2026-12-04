@@ -12,7 +12,7 @@ Run from the project folder (.venv; Qwen runs in .venv-sft by itself):
     HF_HUB_OFFLINE=1 python -B -m src.evaluation.evaluate_conversations                     # base assistant
     HF_HUB_OFFLINE=1 python -B -m src.evaluation.evaluate_conversations assistant_lora --adapter models/writer-lora
     python -B -m src.evaluation.evaluate_conversations --summary          # rebuild summary + charts (no model)
-Outputs (results/conversation_eval/):
+Outputs (results/5_conversation_memory/):
     <config>.csv          one row per turn (reply, route, used_context, memory_ok, auto_pass, human_pass)
     summary.csv           pass rate and memory accuracy by turn role, per configuration
     pass_by_role.png      chart: turn pass rate by role, one bar per configuration
@@ -34,7 +34,7 @@ from evaluate_assistant import grade_reply, make_assistant  # noqa: E402
 from plots import BAD, GOOD, MUTED, grouped_bars, pyplot  # noqa: E402
 
 TEST_FILE = Path("data/validation/conversation_tests.jsonl")
-OUT_DIR = Path("results/conversation_eval")
+OUT_DIR = Path("results/5_conversation_memory")
 MODEL = "mlx-community/Qwen3.5-4B-MLX-4bit"
 CONFIGS = ["assistant", "assistant_lora"]
 USES_CONTEXT = {"followup", "clarification_answer"}

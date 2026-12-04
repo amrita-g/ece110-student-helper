@@ -1,0 +1,98 @@
+# Results: how the assistant was built, step by step
+
+Folders are numbered in the order the decisions were made. Each one answers one question. The question sets are
+described in [data/README.md](../data/README.md): **dev42** is validation (`data/validation/tutor_test_questions.jsonl`),
+**general50** and **fresh24** are the AI-written extra testing material, and the handwritten **test** set has not been
+run yet (it is run once, on the final system).
+
+"Pass rate" = share of questions where the reply did what the question needed: answer correctly, give a hint
+(graded work), say the manual doesn't cover it, decline off-topic, or ask to clarify.
+
+## 1. Which language model? — `1_model_selection/`
+
+Same assistant, same 42 dev questions, different writer models (all 4-bit on a 16 GB Mac).
+
+| Model | Pass rate | Folder |
+|---|---|---|
+| Qwen3-1.7B, first run | 0.381 | `qwen3-1.7b_first_run/` |
+| Qwen3-1.7B | 0.405 | `qwen3-1.7b/` |
+| Gemma 4 E4B | 0.476 | `comparison/gemma4-e4b/` |
+| Qwen3-4B | 0.548 | `qwen3-4b/` |
+| **Qwen3.5-4B** (chosen) | 0.619–0.643 | `comparison/qwen3.5-4b/`, `qwen3.5-4b/` |
+
+`comparison/summary.csv` has all of them side by side. `qwen3-1.7b/` and `qwen3-4b/` also hold the **ablations**
+(what each part of the system adds) and a **prompt comparison**:
+
+| Configuration (Qwen3-4B) | Pass rate |
+|---|---|
+| no_rag (model alone, no manual) | 0.095 |
+| rag_only (search + model, no gate or guardrails) | 0.357 |
+| assistant without the answer/abstain gate | 0.405 |
+| assistant with the old score-threshold gate | 0.476 |
+| **assistant** (trained gate) | 0.548 |
+| assistant, strict prompt | 0.619 |
+
+## 2. How to search the manual? — `2_retrieval/`
+
+| File | Shows |
+|---|---|
+| `retrieval_summary.csv` | 50 questions: dense vs BM25 vs hybrid search, section vs page chunks (sections + hybrid: Hit@1 0.72) |
+| `retrieval_summary_general_lab_manual_questions.csv` | adding the reranker: Hit@1 0.83 → **0.97**, at ~0.9 s per search |
+| `retrieval_seeds_summary.csv`, `retrieval_seeds_misses.csv` | the same check on 223 training-seed questions, per lab, with the misses |
+| `chunking_coverage.csv` | whether each answer's evidence lands inside one chunk |
+
+## 3. When to say "the manual doesn't cover it"? — `3_answer_gate/`
+
+| Iteration | Held-out balanced accuracy | File |
+|---|---|---|
+| Score threshold (0.53), first version | 0.65 | `threshold_tuning.csv`, `threshold_scores.csv` |
+| Re-tuned threshold | 0.82 (but refuses 36% of answerable questions) | `answerability_check/summary.csv` |
+| **Logistic regression on search features** (shipped) | 0.85, AUC 0.94, refuses 19% | `answerability_check/summary.csv` |
+
+`answerability_check/ablation.csv`: which features matter (dense 0.75 → + BM25 0.81 → + coverage 0.86).
+`answerability_training.json`: the shipped gate's training record.
+
+## 4. Fixing the assistant, round by round — `4_assistant_iterations/`
+
+| Round | dev42 (validation) | general50 | fresh24 |
+|---|---|---|---|
+| 1. Qwen3.5-4B + asks to clarify vague questions | **0.786** `dev42/1_qwen3.5_clarification/` | 0.66 `general50/1_first_run/` | 0.833 `fresh24/1_baseline/` |
+| 2. Grader fixed (same replies, regraded) | | 0.74 `general50/2_regraded/` | |
+| 3. Fixes from the general-set failures | 0.762 `dev42/2_fixes/` | **0.94** `general50/3_fixes/` | |
+| 4. Final base system (format frozen) | **0.786** `dev42/3_final_base/` | **0.94** `general50/4_final_base_and_lora/` | |
+
+Tried and rejected (fresh24): two graded-work hint variants both lowered the pass rate, 0.833 → 0.792
+(`fresh24/2_hints/`) → 0.708 (`fresh24/3_grounded_hints/`), so the baseline hint behavior was kept.
+
+`1_qwen3.5_clarification/regraded/` holds two regrades of round 1 (`original`, `evidence_gate`).
+
+The round labels follow the folder names and scores; check them against your commit history before quoting them
+in the report.
+
+## 5. Does it remember the conversation? — `5_conversation_memory/`
+
+11 conversations, 23 turns: 78% of turns pass both the answer and the memory check (`summary.csv`);
+`pass_by_role.png` breaks it down by kind of turn (follow-up, clarification answer, new topic, off-topic, graded work).
+
+## 6. Does fine-tuning the writer (LoRA) help? — `6_lora_writer/`
+
+| Iteration | What happened | dev42 pass rate |
+|---|---|---|
+| Base model (no adapter) | `base_dev_eval/` | **0.786** |
+| 1. 7-setting sweep on a GPU (`gpu_*`: learning rate, rank, layers, Adam vs AdamW) | best validation loss 0.797, but the adapters started every reply with "Thinking Process…": training and answering used different prompts | 0.286 |
+| 2. Prompt fixed; layer sweep 16 / 24 / 32 (`gpu2_*`) | 16 layers abstained on almost everything; 24 and 32 worked; answers shorter and more cautious | 0.524 (24) / **0.595** (32) |
+| Held-out check (general50) | `../4_assistant_iterations/general50/4_final_base_and_lora/` | base 0.94, LoRA 0.92 |
+
+Conclusion: with 222 training examples, LoRA made answers shorter and more cautious but less complete; the base
+model + trained gate stays the shipped system. `summary.csv` (every run), `curves.png` (validation curves),
+`stage_b.png` (dev results vs base), `<run>/curve.png` and `<run>/answers.jsonl` (sample answers before/after).
+
+## `to_delete/`
+
+Nothing here is used. Safe to delete before submitting (keeps the repository clean).
+
+| Folder | Why |
+|---|---|
+| `old_pipeline/` | Results of the earlier "tutor" pipeline (`tutor_eval`, `router_check*`, `verifier_check*`, `block7_*`, `guardrails*`, Socratic LoRA `training`, ...). Its code is no longer in `src/`. All but `router_check*` and `guardrails*` have identical copies in `src/experiments/legacy-lora/`. |
+| `duplicates/` | `dev42_round2` = `dev42/3_final_base`, `general_set_round2` = `general50/4_final_base_and_lora` (identical replies and grades), and a timestamped copy of `dev42/1_qwen3.5_clarification`. |
+| `scratch/` | Smoke tests (`lora_writer_quick`, a 3-question targeted run, a quick test) and a runtime log. |

@@ -24,7 +24,7 @@ Run from the project folder:
     HF_HUB_OFFLINE=1 python -B -m src.evaluation.check_answerability
     python -B -m src.evaluation.check_answerability --reranker     # also scores BAAI/bge-reranker-base
                                                                    # (downloads ~1 GB the first time)
-Writes results/answerability_check/:
+Writes results/3_answer_gate/answerability_check/:
     summary.csv            cross-validation and test results for every method
     ablation.csv           the classifier with feature groups added one at a time
     test_predictions.csv   every test question: label, features, each method's decision
@@ -54,7 +54,7 @@ SEED_FILE = Path("data/train/seed_examples.jsonl")
 RETRIEVAL_FILE = Path("data/train/retrieval_questions.jsonl")
 TEST_FILE = Path("data/validation/tutor_test_questions.jsonl")
 THRESHOLD_FILE = Path("data/course_materials/relevance_threshold.json")
-OUT_DIR = Path("results/answerability_check")
+OUT_DIR = Path("results/3_answer_gate/answerability_check")
 RERANKER = "BAAI/bge-reranker-base"
 
 COVERED = {"answer_directly": 1, "hint_only": 1, "say_insufficient": 0, "decline_out_of_scope": 0}

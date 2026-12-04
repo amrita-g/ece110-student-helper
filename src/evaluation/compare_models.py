@@ -12,7 +12,7 @@ Default models: the two strongest small models that run (and can be LoRA fine-tu
   qwen3.5-4b    mlx-community/Qwen3.5-4B-MLX-4bit         Alibaba, newest generation (March 2026)
   gemma4-e4b    mlx-community/gemma-4-E4B-it-qat-4bit     Google
 Earlier single-model runs are reused instead of rerun, and added to the table when they exist:
-  Qwen3-1.7B (results/assistant_eval/) and Qwen3-4B (results/assistant_eval_qwen3-4b-mlx-4bit/).
+  Qwen3-1.7B (results/1_model_selection/qwen3-1.7b/) and Qwen3-4B (results/1_model_selection/qwen3-4b/).
 
 Run from the project folder (.venv). The first run downloads each model once (about 2-3 GB each), so
 leave HF_HUB_OFFLINE unset the first time:
@@ -21,7 +21,7 @@ leave HF_HUB_OFFLINE unset the first time:
     python -B -m src.evaluation.compare_models --models qwen3-4b=Qwen/Qwen3-4B-MLX-4bit other=org/model
     python -B -m src.evaluation.compare_models --configs assistant      # only the full assistant
     python -B -m src.evaluation.compare_models --summary               # rebuild the table from saved results
-Outputs, in results/model_comparison/:
+Outputs, in results/1_model_selection/comparison/:
     <model>/<config>.csv      one row per question (same columns as evaluate_assistant)
     <model>/summary.csv       that model's summary
     summary.csv               all models in one table
@@ -40,7 +40,7 @@ from src.evaluation.evaluate_assistant import CONFIGS, OUT_DIR as SINGLE_MODEL_D
 from llm import Qwen as LocalModel  # noqa: E402   (the MLX worker runs any mlx-lm model, not only Qwen)
 from search import Searcher  # noqa: E402
 
-OUT_DIR = Path("results/model_comparison")
+OUT_DIR = Path("results/1_model_selection/comparison")
 DEFAULT_MODELS = {
     "qwen3.5-4b": "mlx-community/Qwen3.5-4B-MLX-4bit",
     "gemma4-e4b": "mlx-community/gemma-4-E4B-it-qat-4bit",

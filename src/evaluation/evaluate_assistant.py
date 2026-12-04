@@ -7,7 +7,7 @@ Configurations (each answers every test question):
   assistant_threshold      same, gate = old relevance threshold (0.53)    -> ablation: classifier vs threshold
   assistant_no_gate        same, gate always says "answerable"            -> ablation: what the gate adds
   assistant_strict_prompt  same, writer told to reply NOT_IN_MANUAL too   -> prompt design comparison
-                           (the run-1 prompt; run 1 results are in results/assistant_eval_run1/)
+                           (the run-1 prompt; run 1 results are in results/1_model_selection/qwen3-1.7b_first_run/)
   assistant_no_rerank      same, plain hybrid search without the reranker -> ablation: what the reranker adds
   assistant_lora           same, answers written by the fine-tuned writer (--adapter models/writer-lora)
                            with TUNED_PROMPT; hints and checks stay on the base model
@@ -27,12 +27,12 @@ Run from the project folder (.venv; Qwen runs in .venv-sft by itself):
     HF_HUB_OFFLINE=1 python -B -m src.evaluation.evaluate_assistant assistant    # only some
     HF_HUB_OFFLINE=1 python -B -m src.evaluation.evaluate_assistant --limit 5    # quick test (quick_test/)
     python -B -m src.evaluation.evaluate_assistant --model Qwen/Qwen3-4B-MLX-4bit   # another model
-                                     # (results go to results/assistant_eval_qwen3-4b-mlx-4bit/)
+                                     # (results go to results/1_model_selection/qwen3-4b/)
     python -B -m src.evaluation.evaluate_assistant --summary                     # rebuild the summary
 Outputs:
-    results/assistant_eval/<config>.csv    one row per question (route, sources, grade)
-    results/assistant_eval/summary.csv     one row per configuration
-    results/assistant_eval/summary.png     chart: pass rate by expected behavior, one bar per configuration
+    results/1_model_selection/qwen3-1.7b/<config>.csv    one row per question (route, sources, grade)
+    results/1_model_selection/qwen3-1.7b/summary.csv     one row per configuration
+    results/1_model_selection/qwen3-1.7b/summary.png     chart: pass rate by expected behavior, one bar per configuration
 """
 from decimal import Decimal
 import argparse
@@ -59,7 +59,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from plots import summary_chart  # noqa: E402
 
 TEST_FILE = Path("data/validation/tutor_test_questions.jsonl")
-OUT_DIR = Path("results/assistant_eval")
+OUT_DIR = Path("results/1_model_selection/qwen3-1.7b")
 CONFIGS = ["no_rag", "rag_only", "assistant", "assistant_threshold", "assistant_no_gate", "assistant_strict_prompt",
            "assistant_no_rerank", "assistant_lora"]
 

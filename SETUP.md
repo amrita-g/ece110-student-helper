@@ -26,7 +26,7 @@ Pick Lab 1 and ask `In the hub and spoke network for the XBee exercise, what is 
   --model mlx-community/Qwen3.5-4B-MLX-4bit --out-dir results/local_dev_eval
 ```
 
-The evaluation writes a summary and per-question results. Use a different output folder for a new run, or add `--rerun` to refresh an existing output. Saved [base and LoRA evaluation outputs](results/lora_writer/) are available for inspection without running MLX or accessing the training cluster.
+The evaluation writes a summary and per-question results. Use a different output folder for a new run, or add `--rerun` to refresh an existing output. Saved [base and LoRA evaluation outputs](results/6_lora_writer/) are available for inspection without running MLX or accessing the training cluster.
 
 ## Course materials and training
 

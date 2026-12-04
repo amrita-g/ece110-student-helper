@@ -22,7 +22,7 @@ of a chat. Every turn is scored twice:
 HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_conversations
 ```
 
-Results go to `results/conversation_eval/`:
+Results go to `results/5_conversation_memory/`:
 
 - `assistant.csv`: one row per turn;
 - `summary.csv`;
@@ -79,11 +79,11 @@ Use new output folders so these are the final "before fine-tuning" numbers. If a
 results for a configuration, that configuration is skipped.
 
 ```bash
-HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_assistant assistant --model mlx-community/Qwen3.5-4B-MLX-4bit --out-dir results/dev42_base
+HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_assistant assistant --model mlx-community/Qwen3.5-4B-MLX-4bit --out-dir results/4_assistant_iterations/dev42/3_final_base
 ```
 
 ```bash
-HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_assistant assistant --model mlx-community/Qwen3.5-4B-MLX-4bit --test-file data/extra_testing_material/general_lab_manual_questions.jsonl --out-dir results/general_base
+HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_assistant assistant --model mlx-community/Qwen3.5-4B-MLX-4bit --test-file data/extra_testing_material/general_lab_manual_questions.jsonl --out-dir results/4_assistant_iterations/general50/4_final_base_and_lora
 ```
 
 Each folder gets `summary.png`: pass rate by expected behavior. The memory numbers from step 1 are the third
@@ -187,7 +187,7 @@ The best one becomes `models/writer-lora`.
 .venv-sft/bin/python src/training/run_sft.py --stage task
 ```
 
-Stage B also draws `results/lora_writer/stage_b.png`: pass rate, correct answers and "manual doesn't cover
+Stage B also draws `results/6_lora_writer/stage_b.png`: pass rate, correct answers and "manual doesn't cover
 it", per run vs the base model.
 
 (To test the import with the quick run first, add
@@ -196,15 +196,15 @@ it", per run vs the base model.
 ### 5f. Final comparison: once, on the held-out sets
 
 ```bash
-HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_assistant assistant_lora --adapter models/writer-lora --model mlx-community/Qwen3.5-4B-MLX-4bit --test-file data/extra_testing_material/general_lab_manual_questions.jsonl --out-dir results/general_lora
+HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_assistant assistant_lora --adapter models/writer-lora --model mlx-community/Qwen3.5-4B-MLX-4bit --test-file data/extra_testing_material/general_lab_manual_questions.jsonl --out-dir results/4_assistant_iterations/general50/4_final_base_and_lora
 ```
 
 ```bash
-HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_conversations assistant_lora --adapter models/writer-lora --out-dir results/conversation_eval
+HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_conversations assistant_lora --adapter models/writer-lora --out-dir results/5_conversation_memory
 ```
 
 ```bash
-.venv/bin/python -B -m src.evaluation.plots results/general_base results/general_lora --out results/general_base_vs_lora.png
+.venv/bin/python -B -m src.evaluation.plots results/4_assistant_iterations/general50/4_final_base_and_lora results/4_assistant_iterations/general50/4_final_base_and_lora --out results/4_assistant_iterations/general50/base_vs_lora.png
 ```
 
 The conversation command adds `assistant_lora` to the same `pass_by_role.png`, next to the base model.
@@ -215,12 +215,12 @@ The conversation command adds `assistant_lora` to the same `pass_by_role.png`, n
 
 | Step | File | Shows |
 |---|---|---|
-| 1 | `results/conversation_eval/pass_by_role.png` | memory: turns passed per kind of turn, base vs LoRA |
-| 1 | `results/conversation_eval/turns_<config>.png` | every conversation, turn by turn |
+| 1 | `results/5_conversation_memory/pass_by_role.png` | memory: turns passed per kind of turn, base vs LoRA |
+| 1 | `results/5_conversation_memory/turns_<config>.png` | every conversation, turn by turn |
 | 3 | `results/<folder>/summary.png` | pass rate by expected behavior, per configuration |
 | 4 | `data/train/writer/lengths.png` | example lengths (what drives training memory) |
 | 4 | `data/train/writer/composition.png` | what the training examples teach |
 | 5 | `results/lora_writer_cluster/<run>/curve.png` | training and validation loss, best checkpoint marked |
 | 5 | `results/lora_writer_cluster/curves.png` | validation loss of every setting |
-| 5 | `results/lora_writer/stage_b.png` | dev-set results: fine-tuned writers vs base model |
-| 5 | `results/general_base_vs_lora.png` | final held-out comparison |
+| 5 | `results/6_lora_writer/stage_b.png` | dev-set results: fine-tuned writers vs base model |
+| 5 | `results/4_assistant_iterations/general50/base_vs_lora.png` | final held-out comparison |

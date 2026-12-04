@@ -9,7 +9,7 @@ Validation: repeated stratified 5-fold cross-validation, reported before the fin
 
 Run from the project folder:
     HF_HUB_OFFLINE=1 python -B -m src.training.train_answerability
-Writes models/answerability.joblib and results/answerability_training.json.
+Writes models/answerability.joblib and results/3_answer_gate/answerability_training.json.
 """
 import json
 from pathlib import Path
@@ -31,7 +31,7 @@ from search import Searcher  # noqa: E402
 SEED_FILE = Path("data/train/seed_examples.jsonl")
 RETRIEVAL_FILE = Path("data/train/retrieval_questions.jsonl")
 TEST_FILE = Path("data/validation/tutor_test_questions.jsonl")
-REPORT = Path("results/answerability_training.json")
+REPORT = Path("results/3_answer_gate/answerability_training.json")
 COVERED = {"answer_directly": 1, "hint_only": 1, "say_insufficient": 0, "decline_out_of_scope": 0}
 THRESHOLD = 0.5
 

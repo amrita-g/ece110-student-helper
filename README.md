@@ -14,7 +14,7 @@ Install the environment using [SETUP.md](SETUP.md), then run this from the repos
 .venv/bin/python -B src/rag/chat.py --model mlx-community/Qwen3.5-4B-MLX-4bit
 ```
 
-Choose Lab 1 to try this question. This sample is from the saved [base-model evaluation, row T003](results/dev42_base/assistant.csv).
+Choose Lab 1 to try this question. This sample is from the saved [base-model evaluation, row T003](results/4_assistant_iterations/dev42/3_final_base/assistant.csv).
 
 > **Student:** In the hub and spoke network for the XBee exercise, what is the hub?  
 > **Assistant:** The hub in the hub and spoke network is the XBee located at the Teaching Assistant (TA) bench [1].  
@@ -34,11 +34,11 @@ The interactive assistant uses the **base Qwen3.5-4B writer**. On the same 42-qu
 | Base Qwen3.5-4B | 33/42 (78.6%) | 83.3% |
 | Best scored cluster LoRA writer (rank 8, 32 layers, Adam, learning rate `5e-5`) | 25/42 (59.5%) | 50.0% |
 
-[Base results](results/lora_writer/base_dev_eval/summary.csv) · [LoRA results](results/lora_writer/gpu2_lr5e-05_r8_l32_adam/dev_eval/summary.csv) · [Sweep summary](results/lora_writer/summary.csv) · [Comparison chart](results/lora_writer/stage_b.png) · [Cluster training log](results/lora_writer/gpu2_lr5e-05_r8_l32_adam/log.txt) · [Training steps](docs/TRAINING_STEPS.md)
+[Base results](results/6_lora_writer/base_dev_eval/summary.csv) · [LoRA results](results/6_lora_writer/gpu2_lr5e-05_r8_l32_adam/dev_eval/summary.csv) · [Sweep summary](results/6_lora_writer/summary.csv) · [Comparison chart](results/6_lora_writer/stage_b.png) · [Cluster training log](results/6_lora_writer/gpu2_lr5e-05_r8_l32_adam/log.txt) · [Training steps](docs/TRAINING_STEPS.md)
 
-- **General lab-manual benchmark:** the base assistant passed 47/50 (94.0%). See the [general benchmark summary](results/general_base/summary.csv).
-- **Retrieval:** reranking raised Hit@1 from 83.3% to 96.7% on 30 questions. Mean search time increased from about 7.5 ms to 874 ms. See the [reranker comparison](results/retrieval_summary_general_lab_manual_questions.csv) and [earlier chunking and search experiments](docs/RETRIEVAL_EVALUATION.md).
-- **Conversation:** 18/23 turns passed the combined answer-and-memory check. See the [conversation summary](results/conversation_eval/summary.csv).
+- **General lab-manual benchmark:** the base assistant passed 47/50 (94.0%). See the [general benchmark summary](results/4_assistant_iterations/general50/4_final_base_and_lora/summary.csv).
+- **Retrieval:** reranking raised Hit@1 from 83.3% to 96.7% on 30 questions. Mean search time increased from about 7.5 ms to 874 ms. See the [reranker comparison](results/2_retrieval/retrieval_summary_general_lab_manual_questions.csv) and [earlier chunking and search experiments](docs/RETRIEVAL_EVALUATION.md).
+- **Conversation:** 18/23 turns passed the combined answer-and-memory check. See the [conversation summary](results/5_conversation_memory/summary.csv).
 
 The reported pass rates use the repository’s automatic grader. Raw cluster exports are preserved in `experiments/cluster-exports/`. Earlier LoRA artifacts are in `experiments/legacy-lora/`.
 

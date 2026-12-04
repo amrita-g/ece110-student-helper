@@ -3,8 +3,8 @@
 Used by evaluate_assistant.py, evaluate_conversations.py, build_sft_data.py and run_sft.py, and on its own to
 compare saved evaluation runs side by side:
 
-    python -B -m src.evaluation.plots results/dev42_round2 results/dev42_lora --out results/dev42_compare.png
-    python -B -m src.evaluation.plots results/dev42_round2 --configs assistant assistant_no_rerank
+    python -B -m src.evaluation.plots results/4_assistant_iterations/dev42/3_final_base results/dev42_lora --out results/dev42_compare.png
+    python -B -m src.evaluation.plots results/4_assistant_iterations/dev42/3_final_base --configs assistant assistant_no_rerank
 
 Each folder needs the summary.csv that evaluate_assistant.py writes. Needs matplotlib
 (.venv/bin/pip install matplotlib); without it the CSV files are still saved and no chart is drawn.

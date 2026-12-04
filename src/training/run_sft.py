@@ -22,12 +22,12 @@ Run from the project folder with the training environment (mlx-lm, matplotlib):
     .venv-sft/bin/python src/training/run_sft.py                  # stage A then stage B (several hours)
     .venv-sft/bin/python src/training/run_sft.py --stage loss     # stage A only
     .venv-sft/bin/python src/training/run_sft.py --stage task     # stage B only, on the finished runs
-Runs already finished are reused (delete results/lora_writer/<run>/ or pass --rerun to redo them).
+Runs already finished are reused (delete results/6_lora_writer/<run>/ or pass --rerun to redo them).
 Outputs:
-    results/lora_writer/<run>/   config.json, log.txt, losses.csv, curve.png, dev_eval/ (stage B)
-    results/lora_writer/summary.csv          every run: settings, validation loss, dev pass rate
-    results/lora_writer/curves.png           all validation curves in one plot
-    results/lora_writer/stage_b.png          dev pass rate of the top runs next to the base model
+    results/6_lora_writer/<run>/   config.json, log.txt, losses.csv, curve.png, dev_eval/ (stage B)
+    results/6_lora_writer/summary.csv          every run: settings, validation loss, dev pass rate
+    results/6_lora_writer/curves.png           all validation curves in one plot
+    results/6_lora_writer/stage_b.png          dev pass rate of the top runs next to the base model
     models/lora_runs/<run>/                  each run's best adapter (not in git)
     models/writer-lora/                      the winner, used with --adapter models/writer-lora
 """
@@ -46,7 +46,7 @@ MODEL = "mlx-community/Qwen3.5-4B-MLX-4bit"
 DATA = Path("data/train/writer")
 RUNS_DIR = Path("models/lora_runs")
 FINAL_ADAPTER = Path("models/writer-lora")
-RESULTS = Path("results/lora_writer")
+RESULTS = Path("results/6_lora_writer")
 DEV_SET = Path("data/validation/tutor_test_questions.jsonl")
 SEARCH_PYTHON = Path(".venv/bin/python")   # the evaluation needs the search packages
 FORMAT_FILE = "writer_format.json"         # written by build_sft_data.py; copied into every adapter folder
