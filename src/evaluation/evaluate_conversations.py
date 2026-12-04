@@ -10,7 +10,7 @@ A turn passes when both are right.
 
 Run from the project folder (.venv; Qwen runs in .venv-sft by itself):
     HF_HUB_OFFLINE=1 python -B -m src.evaluation.evaluate_conversations                     # base assistant
-    HF_HUB_OFFLINE=1 python -B -m src.evaluation.evaluate_conversations assistant_lora --adapter models/writer-lora
+    HF_HUB_OFFLINE=1 python -B -m src.evaluation.evaluate_conversations assistant_lora --adapter models/lora_runs/gpu2_lr5e-05_r8_l32_adam
     python -B -m src.evaluation.evaluate_conversations --summary          # rebuild summary + charts (no model)
 Outputs (results/5_conversation_memory/):
     <config>.csv          one row per turn (reply, route, used_context, memory_ok, auto_pass, human_pass)

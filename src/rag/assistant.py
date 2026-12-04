@@ -117,7 +117,7 @@ QUESTION: how long is the pulse for full speed counterclockwise
 ANSWER: Use a 1.7 ms pulse for full-speed counterclockwise rotation [1]."""
 SYSTEM_PROMPT = ANSWER_PROMPT   # the default
 
-# The fine-tuned writer (models/writer-lora) is trained to abstain itself when the passages don't answer the
+# The fine-tuned writer (LoRA, models/lora_runs/) is trained to abstain itself when the passages don't answer the
 # question. The base model refused too often with that instruction (STRICT_PROMPT, run 1); fine-tuning on
 # examples of both cases is meant to teach it where the line is. Training data and run time use this prompt.
 TUNED_PROMPT = ANSWER_PROMPT.replace(

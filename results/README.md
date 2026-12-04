@@ -64,6 +64,8 @@ Same assistant, same 42 dev questions, different writer models (all 4-bit on a 1
 Tried and rejected (fresh24): two graded-work hint variants both lowered the pass rate, 0.833 → 0.792
 (`fresh24/2_hints/`) → 0.708 (`fresh24/3_grounded_hints/`), so the baseline hint behavior was kept.
 
+`general50/4_final_base_and_lora/run_log.txt` is the terminal output of that final base-vs-LoRA run.
+
 `1_qwen3.5_clarification/regraded/` holds two regrades of round 1 (`original`, `evidence_gate`).
 
 The round labels follow the folder names and scores; check them against your commit history before quoting them
@@ -87,7 +89,7 @@ Conclusion: with 222 training examples, LoRA made answers shorter and more cauti
 model + trained gate stays the shipped system. `summary.csv` (every run), `curves.png` (validation curves),
 `stage_b.png` (dev results vs base), `<run>/curve.png` and `<run>/answers.jsonl` (sample answers before/after).
 
-## `to_delete/`
+## Removed: now in `_to_delete/to_delete_results/`
 
 Nothing here is used. Safe to delete before submitting (keeps the repository clean).
 

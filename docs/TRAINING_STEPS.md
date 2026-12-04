@@ -153,14 +153,15 @@ sbatch src/training/cluster/train_writer.sbatch --quick
 tail -f slurm-*.out
 ```
 
-If the quick run finishes, start the full search. It has 7 runs (learning rate → rank/layers → optimizer);
-each run ends early once validation loss stops improving.
+If the quick run finishes, start the full search. It has 3 runs (16, 24 and 32 layers; rank 8, learning rate 5e-5);
+each run ends early once validation loss stops improving. (Round 1 swept 7 settings of learning rate, rank,
+layers and optimizer, but with the prompt bug; see results/6_lora_writer.)
 
 ```bash
 sbatch src/training/cluster/train_writer.sbatch
 ```
 
-On the cluster, `results/lora_writer_cluster/` collects:
+On the cluster, `results/lora_writer_cluster2/` collects:
 
 - `summary.csv`;
 - `curves.png`: all validation curves together;
@@ -169,7 +170,7 @@ On the cluster, `results/lora_writer_cluster/` collects:
 ### 5d. Bring the results back on the Mac from the repository root
 
 ```bash
-rsync -avR NETID@CLUSTER:ece110/./results/lora_writer_cluster NETID@CLUSTER:ece110/./models/lora_runs_cluster .
+rsync -avR NETID@CLUSTER:ece110/./results/lora_writer_cluster2 NETID@CLUSTER:ece110/./models/lora_runs_cluster2 .
 ```
 
 ### 5e. Convert to MLX, then stage B
@@ -181,7 +182,8 @@ The import converts each PyTorch adapter to MLX and checks every weight against 
 ```
 
 Stage B scores the 3 runs with the lowest validation loss on the 42 dev questions, next to the base model.
-The best one becomes `models/writer-lora`.
+The best one becomes `models/writer-lora`, but only if it beats the base model. None did (best: 32 layers, 0.595 vs 0.786),
+so there is no `models/writer-lora`; the commands below use the best run directly.
 
 ```bash
 .venv-sft/bin/python src/training/run_sft.py --stage task
@@ -191,22 +193,19 @@ Stage B also draws `results/6_lora_writer/stage_b.png`: pass rate, correct answe
 it", per run vs the base model.
 
 (To test the import with the quick run first, add
-`--results results/lora_writer_cluster_quick --runs models/lora_runs_cluster_quick`.)
+`--results results/lora_writer_cluster2_quick --runs models/lora_runs_cluster2_quick`.)
 
 ### 5f. Final comparison: once, on the held-out sets
 
 ```bash
-HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_assistant assistant_lora --adapter models/writer-lora --model mlx-community/Qwen3.5-4B-MLX-4bit --test-file data/extra_testing_material/general_lab_manual_questions.jsonl --out-dir results/4_assistant_iterations/general50/4_final_base_and_lora
+HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_assistant assistant_lora --adapter models/lora_runs/gpu2_lr5e-05_r8_l32_adam --model mlx-community/Qwen3.5-4B-MLX-4bit --test-file data/extra_testing_material/general_lab_manual_questions.jsonl --out-dir results/4_assistant_iterations/general50/4_final_base_and_lora
 ```
 
 ```bash
-HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_conversations assistant_lora --adapter models/writer-lora --out-dir results/5_conversation_memory
+HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_conversations assistant_lora --adapter models/lora_runs/gpu2_lr5e-05_r8_l32_adam --out-dir results/5_conversation_memory
 ```
 
-```bash
-.venv/bin/python -B -m src.evaluation.plots results/4_assistant_iterations/general50/4_final_base_and_lora results/4_assistant_iterations/general50/4_final_base_and_lora --out results/4_assistant_iterations/general50/base_vs_lora.png
-```
-
+The first command adds `assistant_lora` to that folder's `summary.png`, next to the base model.
 The conversation command adds `assistant_lora` to the same `pass_by_role.png`, next to the base model.
 
 ---
@@ -220,7 +219,7 @@ The conversation command adds `assistant_lora` to the same `pass_by_role.png`, n
 | 3 | `results/<folder>/summary.png` | pass rate by expected behavior, per configuration |
 | 4 | `data/train/writer/lengths.png` | example lengths (what drives training memory) |
 | 4 | `data/train/writer/composition.png` | what the training examples teach |
-| 5 | `results/lora_writer_cluster/<run>/curve.png` | training and validation loss, best checkpoint marked |
-| 5 | `results/lora_writer_cluster/curves.png` | validation loss of every setting |
+| 5 | `results/6_lora_writer/<run>/curve.png` | training and validation loss, best checkpoint marked |
+| 5 | `results/6_lora_writer/curves.png` | validation loss of every setting |
 | 5 | `results/6_lora_writer/stage_b.png` | dev-set results: fine-tuned writers vs base model |
-| 5 | `results/4_assistant_iterations/general50/base_vs_lora.png` | final held-out comparison |
+| 5 | `results/4_assistant_iterations/general50/4_final_base_and_lora/summary.png` | final held-out comparison |

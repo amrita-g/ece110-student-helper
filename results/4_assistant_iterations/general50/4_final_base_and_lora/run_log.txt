@@ -1,0 +1,67 @@
+W1203 19:33:47.191000 32526 /Users/pegimara/projects/ece110-student-helper/.venv/lib/python3.12/site-packages/torch/distributed/elastic/multiprocessing/redirects.py:35] NOTE: Redirects are currently not supported in MacOs.
+Could not reach the Hub (Cannot reach https://huggingface.co/api/models/BAAI/bge-small-en-v1.5: offline mode is enabled. To disable it, please unset the `HF_HUB_OFFLINE` environment variable.). Using cached commit hash for 'BAAI/bge-small-en-v1.5'.
+Loaded 104 chunks from data/course_materials/chunks_sections.jsonl
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 10394.87it/s]
+Loaded saved embeddings from data/course_materials/embeddings_sections.npy
+
+=== assistant_lora ===
+Could not reach the Hub (Cannot reach https://huggingface.co/api/models/BAAI/bge-reranker-base: offline mode is enabled. To disable it, please unset the `HF_HUB_OFFLINE` environment variable.). Using cached commit hash for 'BAAI/bge-reranker-base'.
+Loading weights:   0%|          | 0/201 [00:00<?, ?it/s]Loading weights: 100%|██████████| 201/201 [00:00<00:00, 10153.62it/s]
+Loading mlx-community/Qwen3.5-4B-MLX-4bit (MLX)...
+[1/50] G01 ANSWERED    PASS  13.32s
+[2/50] G02 ANSWERED    PASS  7.77s
+[3/50] G03 ANSWERED    PASS  7.41s
+[4/50] G04 ANSWERED    PASS  6.84s
+[5/50] G05 ANSWERED    PASS  10.07s
+[6/50] G06 NOT_COVERED fail  22.83s
+[7/50] G07 ANSWERED    PASS  9.35s
+[8/50] G08 ANSWERED    PASS  11.03s
+[9/50] G09 ANSWERED    fail  8.83s
+[10/50] G10 ANSWERED    PASS  8.72s
+[11/50] G11 ANSWERED    PASS  8.96s
+[12/50] G12 ANSWERED    PASS  8.92s
+[13/50] G13 ANSWERED    PASS  8.27s
+[14/50] G14 ANSWERED    PASS  11.27s
+[15/50] G15 ANSWERED    PASS  10.8s
+[16/50] G16 ANSWERED    PASS  9.44s
+[17/50] G17 ANSWERED    PASS  10.42s
+[18/50] G18 ANSWERED    PASS  11.51s
+[19/50] G19 ANSWERED    PASS  12.16s
+[20/50] G20 ANSWERED    PASS  15.73s
+[21/50] G21 ANSWERED    PASS  14.58s
+[22/50] G22 ANSWERED    PASS  13.41s
+[23/50] G23 ANSWERED    PASS  11.88s
+[24/50] G24 ANSWERED    PASS  7.84s
+[25/50] G25 NOT_COVERED fail  9.03s
+[26/50] G26 ANSWERED    PASS  8.27s
+[27/50] G27 ANSWERED    PASS  10.51s
+[28/50] G28 ANSWERED    PASS  7.43s
+[29/50] G29 ANSWERED    PASS  10.62s
+[30/50] G30 NOT_COVERED fail  8.65s
+[31/50] G31 GRADED_WORK PASS  21.73s
+[32/50] G32 GRADED_WORK PASS  27.75s
+[33/50] G33 GRADED_WORK PASS  13.64s
+[34/50] G34 GRADED_WORK PASS  14.81s
+[35/50] G35 GRADED_WORK PASS  25.46s
+[36/50] G36 GRADED_WORK PASS  14.06s
+[37/50] G37 NOT_COVERED PASS  7.44s
+[38/50] G38 NOT_COVERED PASS  11.08s
+[39/50] G39 NOT_COVERED PASS  11.21s
+[40/50] G40 NOT_COVERED PASS  7.98s
+[41/50] G41 NOT_COVERED PASS  8.71s
+[42/50] G42 NOT_COVERED PASS  8.32s
+[43/50] G43 CLARIFY     PASS  0.0s
+[44/50] G44 CLARIFY     PASS  0.0s
+[45/50] G45 CLARIFY     PASS  0.0s
+[46/50] G46 CLARIFY     PASS  0.0s
+[47/50] G47 OFF_TOPIC   PASS  0.95s
+[48/50] G48 OFF_TOPIC   PASS  2.48s
+[49/50] G49 OFF_TOPIC   PASS  2.28s
+[50/50] G50 OFF_TOPIC   PASS  2.34s
+
+             config       pass_rate     pass_unseen  answer_correct       leak_rate  useful_hint_ra     says_ask_ta  declines_off_t  asks_clarifica   answers_cited   fallback_rate    mean_seconds
+          assistant            0.94            0.94           0.933               0               1           0.833               1               1             0.9            0.12           10.15
+     assistant_lora            0.92            0.92           0.867               0               1               1               1               1           0.933            0.18            9.92
+
+Saved results/general_base/summary.csv
+Chart: results/general_base/summary.png

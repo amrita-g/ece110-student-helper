@@ -9,7 +9,7 @@ Configurations (each answers every test question):
   assistant_strict_prompt  same, writer told to reply NOT_IN_MANUAL too   -> prompt design comparison
                            (the run-1 prompt; run 1 results are in results/1_model_selection/qwen3-1.7b_first_run/)
   assistant_no_rerank      same, plain hybrid search without the reranker -> ablation: what the reranker adds
-  assistant_lora           same, answers written by the fine-tuned writer (--adapter models/writer-lora)
+  assistant_lora           same, answers written by the fine-tuned writer (--adapter models/lora_runs/gpu2_lr5e-05_r8_l32_adam)
                            with TUNED_PROMPT; hints and checks stay on the base model
 
 Every reply is scored automatically against the question's expected behavior (same grader as the
@@ -224,7 +224,7 @@ def make_assistant(name, qwen, searcher):
         raise SystemExit(f"{name} needs the trained classifier: python -B -m src.training.train_answerability")
     if name == "assistant_lora":
         if qwen.adapter == "none":
-            raise SystemExit("assistant_lora needs the fine-tuned writer: add --adapter models/writer-lora")
+            raise SystemExit("assistant_lora needs the fine-tuned writer: add --adapter models/lora_runs/gpu2_lr5e-05_r8_l32_adam")
         problem = format_problem(qwen.adapter)
         if problem:
             print(f"WARNING: {problem}. The adapter may do worse than it should: rebuild the data and retrain.")
@@ -376,7 +376,7 @@ def main():
                         help="re-score saved replies with the current grader, then rebuild the summary (no model)")
     parser.add_argument("--model", help="MLX model to answer with (default: Qwen3-1.7B); results get their own folder")
     parser.add_argument("--test-file", type=Path, default=TEST_FILE, help="evaluate questions from this JSONL file")
-    parser.add_argument("--adapter", type=Path, help="LoRA adapter folder for assistant_lora (e.g. models/writer-lora)")
+    parser.add_argument("--adapter", type=Path, help="LoRA adapter folder for assistant_lora (e.g. models/lora_runs/gpu2_lr5e-05_r8_l32_adam)")
     parser.add_argument("--out-dir", type=Path, help="save results in this directory")
     args = parser.parse_args()
 

@@ -2,11 +2,11 @@
 
 The model runs in the .venv-sft environment (mlx_worker.py); this file starts that worker
 and sends it chat messages. By default only the base model is loaded. Pass an adapter
-folder (models/writer-lora, made by src/training/run_sft.py) to write answers with it.
+folder (e.g. models/lora_runs/gpu2_lr5e-05_r8_l32_adam, the best LoRA run) to write answers with it.
 
     llm = Qwen()                      # base Qwen3-1.7B (4-bit)
     llm = Qwen(model="mlx-community/Qwen3.5-4B-MLX-4bit")                         # the model we use
-    llm = Qwen("models/writer-lora", model="mlx-community/Qwen3.5-4B-MLX-4bit")   # + fine-tuned writer
+    llm = Qwen("models/lora_runs/gpu2_lr5e-05_r8_l32_adam", model="mlx-community/Qwen3.5-4B-MLX-4bit")   # + fine-tuned writer
     llm.answer(messages)              # an answer (the adapter's, if one is loaded), temperature 0.3
     llm.base_answer(messages)         # an answer from the base model, even with an adapter loaded
     llm.classify(messages)            # a short label (ON / OFF): up to 48 tokens, temperature 0

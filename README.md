@@ -40,7 +40,7 @@ The interactive assistant uses the **base Qwen3.5-4B writer**. On the same 42-qu
 - **Retrieval:** reranking raised Hit@1 from 83.3% to 96.7% on 30 questions. Mean search time increased from about 7.5 ms to 874 ms. See the [reranker comparison](results/2_retrieval/retrieval_summary_general_lab_manual_questions.csv) and [earlier chunking and search experiments](docs/RETRIEVAL_EVALUATION.md).
 - **Conversation:** 18/23 turns passed the combined answer-and-memory check. See the [conversation summary](results/5_conversation_memory/summary.csv).
 
-The reported pass rates use the repository’s automatic grader. Raw cluster exports are preserved in `experiments/cluster-exports/`. Earlier LoRA artifacts are in `experiments/legacy-lora/`.
+The reported pass rates use the repository’s automatic grader. The trained LoRA adapters are in `models/lora_runs/` (see [models/README.md](models/README.md)). Earlier LoRA artifacts are in `src/experiments/legacy-lora/`.
 
 ## Individual Contributions
 

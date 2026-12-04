@@ -2,7 +2,7 @@
 
 Started by llm.py (Qwen) with the .venv-sft Python; the model is set with QWEN_MODEL:
     .venv-sft/bin/python src/rag/mlx_worker.py none                  # base model only
-    .venv-sft/bin/python src/rag/mlx_worker.py models/writer-lora    # base model + the fine-tuned writer
+    .venv-sft/bin/python src/rag/mlx_worker.py models/lora_runs/gpu2_lr5e-05_r8_l32_adam    # base model + the fine-tuned writer
 
 With an adapter it keeps two copies of the model (4-bit):
   - base model, no adapter: the checks ("classify"), graded-work hints, and base-model answers
