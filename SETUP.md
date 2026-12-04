@@ -1,106 +1,35 @@
-
 # Setup Instructions
 
-## 1. Requirements
+Run these commands from the `ece110-student-helper` repository root. The local Qwen backend uses MLX on Apple Silicon. Use Python 3.11, the version used for local development. The first run needs internet access to cache the public Hugging Face model and retrieval weights. Chat and evaluation do not require a hosted inference API or API key.
 
-- Python 3.10 or newer
-- Git
-- Ollama
-- Internet access for initial model downloads
+## Install the local environment
 
-## 2. Clone Repository
+```bash
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
 
-git clone <REPOSITORY_URL>
-cd ece110-student-helper
+Use an existing `.venv` if it already has the project dependencies.
 
-## 3. Create Python Environment
+## Chat with the base model
 
-python3 -m venv .venv
-source .venv/bin/activate
+```bash
+.venv/bin/python -B src/rag/chat.py --model mlx-community/Qwen3.5-4B-MLX-4bit
+```
 
-## 4. Install Dependencies
+Pick Lab 1 and ask `In the hub and spoke network for the XBee exercise, what is the hub?` to try a cited answer. Use `/lab N` to switch labs, `/reset` to clear the conversation, and `quit` to exit. Once the models are cached, you can prefix the command with `HF_HUB_OFFLINE=1`. If the reranker cannot load in offline mode, retry with internet access and without that prefix.
 
-python -m pip install -r requirements.txt
+## Run the 42-question development evaluation
 
-## 5. Install Qwen
+```bash
+.venv/bin/python -B -m src.evaluation.evaluate_assistant assistant \
+  --model mlx-community/Qwen3.5-4B-MLX-4bit --out-dir results/local_dev_eval
+```
 
-Install Ollama from:
-https://ollama.com/download/mac
+The evaluation writes a summary and per-question results. Use a different output folder for a new run, or add `--rerun` to refresh an existing output. Saved [base and LoRA evaluation outputs](results/lora_writer/) are available for inspection without running MLX or accessing the training cluster.
 
-Download the model:
+## Course materials and training
 
-ollama pull qwen3:1.7b
+The course-material manifest is `data/course_materials/manifest.csv`. The active assistant uses the indexed section chunks in `data/course_materials/`. The page and section preprocessing scripts live in `src/rag/`.
 
-Test it:
-
-ollama run qwen3:1.7b
-
-Type /bye to exit.
-
-## 6. Course Materials
-
-Course documents are organized under:
-
-data/course_materials/student/
-
-The manifest file specifies document metadata,
-applicable labs, and access classifications:
-
-data/course_materials/manifest.csv
-
-Only authorized student-accessible materials are
-included in the student-facing RAG index.
-
-## 7. Generate RAG Chunks
-
-We support two chunking approaches.
-
-### Option A: Page-Based Chunking
-
-python src/rag/process_pdfs_pages.py
-
-Output:
-data/course_materials/chunks_pages.jsonl
-
-### Option B: Section-Based Chunking
-
-python src/rag/process_pdf_sections.py
-
-Output:
-data/course_materials/chunks_sections.jsonl
-
-Note: Output filenames must match the actual script settings.
-
-## 8. Run Semantic Retrieval
-
-The retrieval system uses BAAI/bge-small-en-v1.5
-to generate embeddings and rank document chunks.
-
-python src/rag/search.py
-
-TODO: Document how to select the page-based
-or section-based dataset.
-
-## 9. Run RAG + Qwen
-
-Ensure Ollama is running.
-
-python src/rag/rag_chat.py
-
-The system retrieves relevant course passages
-and supplies them to Qwen3-1.7B.
-
-## 10. Evaluation
-
-TODO: Add commands for running retrieval
-evaluations and model comparisons.
-
-## 11. Troubleshooting
-
-If Ollama is unavailable, open the Ollama app.
-
-If Python cannot import a library, activate the
-virtual environment and reinstall dependencies.
-
-If course materials change, regenerate the chunks
-and rebuild their embeddings.
+See [cluster training and evaluation](docs/TRAINING_STEPS.md) for LoRA reproduction. The cluster dependencies are listed in `src/training/cluster/requirements.txt`.

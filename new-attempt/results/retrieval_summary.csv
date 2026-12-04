@@ -1,7 +1,0 @@
-chunks,method,questions,hit_at_1,hit_at_3,mrr_at_5,mean_search_ms
-sections,dense,50,0.6600,0.9600,0.8083,6.925
-sections,bm25,50,0.6800,0.8600,0.7667,0.125
-sections,hybrid,50,0.7200,0.9200,0.8167,6.921
-pages,dense,50,0.5400,0.8400,0.7057,7.083
-pages,bm25,50,0.6200,0.8200,0.7180,0.151
-pages,hybrid,50,0.6400,0.9400,0.7750,8.186

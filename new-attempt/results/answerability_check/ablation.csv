@@ -1,4 +1,0 @@
-features,cv_balanced_accuracy,cv_auc,cv_not_covered_caught,cv_answerable_refused
-dense,0.752,0.83,0.761,0.257
-dense + bm25,0.809,0.906,0.828,0.209
-dense + bm25 + coverage,0.857,0.928,0.844,0.13

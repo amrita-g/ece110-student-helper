@@ -1,0 +1,10 @@
+# Training environment for src/training/train_lora_cluster.py on a Linux machine with an NVIDIA GPU.
+# Install torch for the cluster's CUDA version first if the default wheel doesn't match
+# (see https://pytorch.org/get-started/locally/), then: pip install -r src/training/cluster/requirements.txt
+torch>=2.6
+transformers>=5.23   # Qwen3.5 support; the Mac uses 5.23-5.24
+peft
+accelerate
+safetensors
+matplotlib
+kernels              # optional: downloads fast GPU kernels for Qwen3.5's linear-attention layers
