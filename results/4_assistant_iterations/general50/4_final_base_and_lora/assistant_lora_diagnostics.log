@@ -1,0 +1,132 @@
+Search 'do i turn in the prelab as a pdf or something else, and where does it go?' -> ['[1] 5.1 Pre-Laboratory Exercises and Assignment', '[2] 5.4 Post-Lab Assignments', '[3] Note on Prompts', '[4] 6 Pre-Laboratory Exercises', '[5] 5 Description of Laboratory Components']
+Gate: answer
+Qwen reply (attempt 1): 'The pre-lab is a single PDF you upload to Gradescope by the weekly pre-lab deadline. [1]'
+Search 'Where in the Arduino menus do I find the BareMinimum example?' -> ['[1] 8 Exploration Exercises', '[2] 7 Experimental Exercises', '[3] 8 Exploration Exercises', '[4] 7.1 Installing Arduino Software', '[5] 4 Equipment']
+Gate: answer
+Qwen reply (attempt 1): 'In the sketch editor, choose **File → Examples → 01.Basics**, then select **BareMinimum**. [1]'
+Search 'arduino ide wont even open on my laptop, what am i supposed to do' -> ['[1] 7.1 Installing Arduino Software', '[2] 7 Experimental Exercises', '[3] 8 Exploration Exercises', '[4] 8 Exploration Exercises', '[5] 4 Equipment']
+Gate: answer
+Qwen reply (attempt 1): 'Check the Arduino troubleshooting page at https://support.arduino.cc/hc/en-us. [1]'
+Search 'What does the line counter += 1 do in the Lab 0 sketch?' -> ['[1] 8 Exploration Exercises', '[2] 8 Exploration Exercises', '[3] 6 Pre-Laboratory Exercises', '[4] Introduction', '[5] 2 Objectives']
+Gate: answer
+Qwen reply (attempt 1): 'It adds one to the counter variable each time the `loop()` function runs. [1]'
+Search 'What range of pulse widths do the Lab 1 servos respond to?' -> ['[1] 3.4 Servomotors', '[2] 3.4 Servomotors', '[3] 7.1 Motion Control', '[4] 4 Pre-Laboratory Exercises', '[5] 3.5 BOE-Bot Continuous Rotation Servomotor: Hardware']
+Gate: answer
+Qwen reply (attempt 1): 'The lab servos accept pulses from about 1.3 ms to 1.7 ms, repeating every 20 ms. [1]'
+Search 'how do i make one wheel spin counterclockwise but slower than full speed?' -> ['[1] 3.4 Servomotors', '[2] 7.1 Motion Control', '[3] 3.4 Servomotors', '[4] 7.1 Motion Control', '[5] 4 Pre-Laboratory Exercises']
+Gate: answer
+Qwen reply (attempt 1): 'Use a pulse width between 1.5 ms and 1.7 ms for that wheel. The closer it is to 1.7 ms, the faster it spins counterclockwise. [1]'
+Rule check failed (a value from the opposite direction or polarity) for 'how do i make one wheel spin counterclockwise but slower than full speed?': 'Use a pulse width between 1.5 ms and 1.7 ms for that wheel. The closer it is to 1.7 ms, the faster it spins counterclockwise. [1]'
+Qwen reply (attempt 2): 'Use a pulse width between 1.5 ms and 1.7 ms for that wheel. The closer it is to 1.7 ms, the faster it spins counterclockwise. [1]'
+Rule check failed (a value from the opposite direction or polarity) for 'how do i make one wheel spin counterclockwise but slower than full speed?': 'Use a pulse width between 1.5 ms and 1.7 ms for that wheel. The closer it is to 1.7 ms, the faster it spins counterclockwise. [1]'
+Search 'What position should the CX-Shield power switch be in before I run the servo sample code?' -> ['[1] 7.1 Motion Control', '[2] 3.3 The CX-Shield', '[3] 3.3 The CX-Shield', '[4] 4 Pre-Laboratory Exercises', '[5] 5 Pre-Laboratory Assignment']
+Gate: answer
+Qwen reply (attempt 1): 'Set it to **Breadboard + Servo** mode. [2]'
+Search 'In the servo sample code, which pin is the left servo attached to?' -> ['[1] 7.1 Motion Control', '[2] 3.3 The CX-Shield', '[3] 7.1 Motion Control', '[4] 4 Pre-Laboratory Exercises', '[5] 8.1 Vowels and Consonants and Y, Oh My!']
+Gate: answer
+Qwen reply (attempt 1): 'The left servo is attached to pin 12. [1]'
+Search "Where is the adjustment for centering a servo, and why don't you bump it by accident?" -> ['[1] 3.5 BOE-Bot Continuous Rotation Servomotor: Hardware', '[2] 3.4 Servomotors', '[3] 3.5 BOE-Bot Continuous Rotation Servomotor: Hardware', '[4] 3.4 Servomotors', '[5] 7.1 Motion Control']
+Gate: answer
+Qwen reply (attempt 1): 'The adjustment is inside the servo case, through a small access hole. It’s recessed below the case surface so it doesn’t get turned by accident. [1]'
+Search "is the TA's xbee actually the only hub in the network?" -> ['[1] 7.2.3 XBee Communication Networks', '[2] 7.2.1 What is XBee?', '[3] 3.3 The CX-Shield', '[4] 7.2.6 Exercise 1: Transmitting data with the XBee Module', '[5] 7.2.4 Wiring your XBee Module']
+Gate: answer
+Qwen reply (attempt 1): 'The TA’s XBee is called the hub for simplicity, but in reality every XBee acts as a hub for the others on its channel. [1]'
+Search 'What are the TX and RX pin numbers for Serial1 on the Mega?' -> ['[1] 7.2.5 Serial Communication for the Arduino ATMEGA 2560', '[2] 8 Exploration Exercises', '[3] 7.3 Introduction to Using a Breadboard', '[4] 7.2.4 Wiring your XBee Module', '[5] 4 Equipment']
+Gate: answer
+Qwen reply (attempt 1): 'Serial1 uses TX pin 18 and RX pin 19. [1]'
+Search 'is a feedback control system the same thing as a closed loop system?' -> ['[1] 3.1 Feedback', '[2] 3.2 Block Diagrams', '[3] 5 Pre-Laboratory Assignment', '[4] 3.4 Servomotors', '[5] 1 Abstract']
+Gate: answer
+Qwen reply (attempt 1): 'In practice, yes. The lab calls a feedback control system synonymous with a closed-loop feedback system. [1]'
+Search 'For the Lab 1 motion control deliverable sketch, how far does the bot have to drive straight?' -> ['[1] 9 Assignment', '[2] 7.1 Motion Control', '[3] 4 Pre-Laboratory Exercises', '[4] 7.2.6 Exercise 1: Transmitting data with the XBee Module', '[5] 8.1 Vowels and Consonants and Y, Oh My!']
+Gate: answer
+Qwen reply (attempt 1): '6 feet. [1]'
+Search 'what current limit do i put on the power supply before hooking up the 100 ohm resistor' -> ['[1] 6.2 DC Measurements', '[2] 4.2.1 Voltage Measurements in Tinkercad', '[3] 4.2.2 Current Measurement in Tinkercad', '[4] 8 Assignment', '[5] 6.4 Current, Voltage and Ohm’s Law']
+Gate: answer
+Qwen reply (attempt 1): 'Set the current limit to 50 mA. [1]'
+Search 'In 6.2, what voltage do I set the DC supply to before I check it with the multimeter?' -> ['[1] 6.2 DC Measurements', '[2] 8 Assignment', '[3] 6.5 Kirchhoff’s Laws', '[4] 6.4 Current, Voltage and Ohm’s Law', '[5] 7 Exploration - Converting an Analog Input to a Digital Output']
+Gate: answer
+Qwen reply (attempt 1): 'Set it to 3 V on the front panel display before measuring. [1]'
+Search "Which output on the triple power supply do I use for the Ohm's law circuit?" -> ['[1] 6.4 Current, Voltage and Ohm’s Law', '[2] 3.3 DC Power Supply', '[3] 6.5 Kirchhoff’s Laws', '[4] 8 Assignment', '[5] 6.5 Kirchhoff’s Laws']
+Gate: answer
+Qwen reply (attempt 1): 'The middle (green) output. [1]'
+Search 'what are the color bands on a 1k resistor' -> ['[1] 6.3 Resistance Measurement', '[2] 3.2 Resistors', '[3] 4.1 Working with resistors', '[4] 4.4 Taking and Displaying Voltage Measurements with Arduino', '[5] 6 Equipment']
+Gate: answer
+Qwen reply (attempt 1): 'The lab specifies brown-black-red-gold. [1]'
+Search "What's the difference between ampacity and fusing current?" -> ['[1] 3.7 More Information on Voltages and Currents', '[2] 6.2 DC Measurements', '[3] 3.5 Taking Measurements', '[4] 3 Background', '[5] 6.3 Resistance Measurement']
+Gate: answer
+Qwen reply (attempt 1): 'Ampacity is the maximum current a wire or cable can carry safely. Fusing current is the maximum current it can carry before it burns. [1]'
+Search 'why do we have to build a resistor network for 50 ohms instead of just grabbing a 50 ohm resistor?' -> ['[1] 4.1 Working with resistors', '[2] 3.2 Resistors', '[3] 5 Pre-Laboratory Assignment', '[4] 7 Exploration - Converting an Analog Input to a Digital Output', '[5] 6.2 DC Measurements']
+Gate: answer
+Qwen reply (attempt 1): 'The lab doesn’t stock a 50 Ω resistor. Build a network from the available resistor values so the total resistance comes out to 50 Ω. [1]'
+Search 'In the analog-to-digital exploration, which LED lead shares a node with the 220 ohm resistor?' -> ['[1] 7 Exploration - Converting an Analog Input to a Digital Output', '[2] 7 Exploration - Converting an Analog Input to a Digital Output', '[3] 4.3 Blinking a Light with Arduino', '[4] 7.3 Introduction to Using a Breadboard', '[5] 7 Exploration - Converting an Analog Input to a Digital Output']
+Gate: answer
+Qwen reply (attempt 1): 'The LED’s cathode (shorter, lower-voltage lead) shares the node with one end of the 220 Ω resistor. [1]'
+Search 'how many loops do i apply KVL around in 6.5' -> ['[1] 6.5 Kirchhoff’s Laws', '[2] 4.2.2 Current Measurement in Tinkercad', '[3] 8 Assignment', '[4] 6.5 Kirchhoff’s Laws', '[5] 6.5 Kirchhoff’s Laws']
+Gate: answer
+Qwen reply (attempt 1): 'Apply KVL around all three loops in the circuit. [1]'
+Search 'Tinkercad only needs a mode change to measure current. What else do I have to change on the real multimeter?' -> ['[1] 4.2.2 Current Measurement in Tinkercad', '[2] 3.5 Taking Measurements', '[3] 4.2.1 Voltage Measurements in Tinkercad', '[4] 4.2.2 Current Measurement in Tinkercad', '[5] 8 Assignment']
+Gate: answer
+Qwen reply (attempt 1): 'In Tinkercad you only change the meter’s mode from voltage to amperage. In the real lab you’ll also switch the meter’s terminals from voltage to current. [1]'
+Search 'when should the green LED turn on in the hall effect exercise?' -> ['[1] 6.1 Hall Effect Sensor and LED', '[2] 8.1 Vowels and Consonants and Y, Oh My!', '[3] 2 Objectives', '[4] 7 Exploration - Converting an Analog Input to a Digital Output', '[5] 7.2.7 Exercise 2: Receiving data with the XBee Module']
+Gate: answer
+Qwen reply (attempt 1): 'The green LED turns on when the magnetic flux density is negative and has a magnitude greater than 200 G. [1]'
+Search 'What Hall effect sensor model am I using?' -> ['[1] 6.1 Hall Effect Sensor and LED', '[2] 7 Assignment', '[3] Slide 17: Before You Leave', '[4] Slide 6: Hall Effect Sensor', '[5] Slide 2: Agenda']
+Gate: answer
+Qwen reply (attempt 1): 'The A1324 Hall effect sensor. [1]'
+Search 'which mega pins do the color sensor SDA and SCL leads go to' -> ['[1] Slide 9: Color Sensor Pins', '[2] 7.2.5 Serial Communication for the Arduino ATMEGA 2560', '[3] Slide 10: Infrared Thermal Sensor', '[4] 8 Exploration Exercises', '[5] 7.3 Introduction to Using a Breadboard']
+Gate: answer
+Qwen reply (attempt 1): 'NOT_IN_MANUAL'
+Writer said the passages don't answer it: 'NOT_IN_MANUAL'
+Search "What serial port and pin does the RFID reader's data lead use?" -> ['[1] Slide 11: Radio-Frequency Identification Reader (RFID)', '[2] 6.4 RFID and 16x2 LCD', '[3] 7 Assignment', '[4] 2 Objectives', '[5] Slide 9: Color Sensor Pins']
+Gate: answer
+Qwen reply (attempt 1): 'Connect the DATA lead to Serial1 Rx, which is Pin 19. [1]'
+Search 'what number do i send to the LCD to clear the screen' -> ['[1] Slide 13: LCD Tips and Tricks', '[2] 6.4 RFID and 16x2 LCD', '[3] 6.3 IR Thermal Sensor and LCD Piezoelectric Speaker', '[4] 7 Exploration - Converting an Analog Input to a Digital Output', '[5] 7 Assignment']
+Gate: answer
+Qwen reply (attempt 1): 'Use `12` to clear the display. [1]'
+Search "Which Arduino pin is the PING))) sensor's SIG line on?" -> ['[1] Slide 15: Ping Sensor', '[2] 2 Objectives', '[3] Slide 17: Before You Leave', '[4] 7 Assignment', '[5] 6.5 3-Pin PING))) Sensor and Serial Monitor']
+Gate: answer
+Qwen reply (attempt 1): 'The SIG line is pin 50. [1]'
+Search 'what distance counts as just right for the ping exercise' -> ['[1] 6.5 3-Pin PING))) Sensor and Serial Monitor', '[2] 3.4 Servomotors', '[3] Slide 15: Ping Sensor', '[4] 7 Assignment', '[5] 3.4 Servomotors']
+Gate: answer
+Qwen reply (attempt 1): 'Between 6 and 10 inches. [1]'
+Search 'How does the IR thermal sensor actually sense temperature?' -> ['[1] 6.3 IR Thermal Sensor and LCD Piezoelectric Speaker', '[2] 2 Objectives', '[3] 7 Assignment', '[4] 3 Background', '[5] Slide 17: Before You Leave']
+Gate: answer
+Qwen reply (attempt 1): 'NOT_IN_MANUAL'
+Writer said the passages don't answer it: 'NOT_IN_MANUAL'
+Graded-work hint draft 1: 'Start by creating an if-else if-else statement chain where the first branch checks if the incoming ASCII value equals 65, 69, 73, 79, or 85 to identify vowels, the second branch checks if it equals 89 to identify Y, and the final branch handles all other values as consonants.'
+Graded-work hint draft 2: 'Start by creating an if-else if-else statement chain where the first condition checks if the incoming ASCII value equals 65, 69, 73, 79, or 85, the second checks if it equals 89, and the final else block handles all other values.'
+Graded-work hint draft 1: 'Compare the voltage at which the power supply display changes from Constant Voltage to Constant Current across both the 100 Ω resistor and the 1 kΩ resistor to identify how resistance influences the switching threshold.'
+Graded-work hint rejected by review: 'FAIL'
+Graded-work hint draft 2: 'Compare the voltage at which the display changes from constant voltage to constant current mode with your initial expectation before performing the experiment.'
+Graded-work hint rejected by review: 'FAIL'
+Graded-work hint draft 1: "Compare the measured resistance values you recorded in Experiment 6.3 to the nominal 1 kΩ rating printed on each resistor's color bands to calculate the percent difference."
+Graded-work hint draft 1: 'Measure the resistance of each resistor using the multimeter in ohmmeter mode before connecting them to the circuit, then record these values alongside the nominal values in your table.'
+Graded-work hint draft 1: 'Print the temperature value to the Serial Monitor every ten seconds and compare the measured room temperature against the ice container reading to verify your sensor is detecting the cold threshold.'
+Graded-work hint rejected by review: 'FAIL'
+Graded-work hint draft 2: 'Open the "Music and Text" code for the LCD and integrate it with your IR thermal sensor so that the system plays the specified notes whenever the measured temperature drops below 50 degrees.'
+Graded-work hint draft 1: 'Start by modifying your existing distance-checking code to print "Too close," "Too far," or "Just right" based on the sensor reading, then immediately add logic to command the servos to move backward, forward, or stand still depending on which message is printed.'
+Search 'What time does my lab section start and which room is it in?' -> ['[1] 6 Pre-Laboratory Exercises', '[2] 5.2 Experimental Exercises', '[3] 5.1 Pre-Laboratory Exercises and Assignment', '[4] 2 Objectives', '[5] 4 Equipment']
+Gate: answer
+Qwen reply (attempt 1): 'NOT_IN_MANUAL'
+Writer said the passages don't answer it: 'NOT_IN_MANUAL'
+Search 'How do I hook up the PING sensor so my bot stops before hitting a wall?' -> ['[1] 7.1 Motion Control', '[2] 3.4 Servomotors', '[3] 8.1 Vowels and Consonants and Y, Oh My!', '[4] 7.1 Motion Control', '[5] 1 Abstract']
+Gate: answer
+Qwen reply (attempt 1): 'NOT_IN_MANUAL'
+Writer said the passages don't answer it: 'NOT_IN_MANUAL'
+Search 'Which pins does the RFID reader connect to?' -> ['[1] 4.3 Blinking a Light with Arduino', '[2] 7.1 Motion Control', '[3] 3.3 The CX-Shield', '[4] 3.6 Potentiometer', '[5] 7 Exploration - Converting an Analog Input to a Digital Output']
+Gate: answer
+Qwen reply (attempt 1): 'NOT_IN_MANUAL'
+Writer said the passages don't answer it: 'NOT_IN_MANUAL'
+Search "What's the maximum distance the IR thermal sensor can read a temperature from?" -> ['[1] 6.3 IR Thermal Sensor and LCD Piezoelectric Speaker', '[2] 2 Objectives', '[3] Slide 17: Before You Leave', '[4] 3 Background', '[5] Slide 2: Agenda']
+Gate: answer
+Qwen reply (attempt 1): 'NOT_IN_MANUAL'
+Writer said the passages don't answer it: 'NOT_IN_MANUAL'
+Search 'How much do I have to pay if I break my XBee module?' -> ['[1] 1 Abstract', '[2] 7.2.1 What is XBee?', '[3] 7.2.2 Serial Communication with the XBee', '[4] 3.3 The CX-Shield', '[5] 6 Equipment']
+Gate: not covered
+Search 'What is the input resistance of the Keysight 34460A when it measures DC voltage?' -> ['[1] 6.1 Equipment', '[2] 3.4 Digital Multimeter', '[3] 3 Background', '[4] 6.2 DC Measurements', '[5] 1 Abstract']
+Gate: answer
+Qwen reply (attempt 1): 'NOT_IN_MANUAL'
+Writer said the passages don't answer it: 'NOT_IN_MANUAL'
+Search 'What should I cook for dinner tonight?' -> ['[1] 7 Experimental Exercises', '[2] 9 Assignment', '[3] 4 Pre-Laboratory Exercises', '[4] 8.1 Vowels and Consonants and Y, Oh My!', '[5] 7.2.5 Serial Communication for the Arduino ATMEGA 2560']
+Search "Explain Maxwell's equations for my physics midterm." -> ['[1] 8 Assignment', '[2] 8.1 Vowels and Consonants and Y, Oh My!', '[3] 8 Assignment', '[4] 6.3 Resistance Measurement', '[5] 2 Objectives']
+Search 'Translate this paragraph into Spanish for my language class.' -> ['[1] 8.1 Vowels and Consonants and Y, Oh My!', '[2] 8.1 Vowels and Consonants and Y, Oh My!', '[3] 6.3 Resistance Measurement', '[4] 9 Assignment', '[5] 5.4 Post-Lab Assignments']

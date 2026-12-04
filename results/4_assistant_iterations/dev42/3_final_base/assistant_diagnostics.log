@@ -1,0 +1,102 @@
+Search 'is the tinkercad screenshot part of the prelab or the post-lab?' -> ['[1] 7.2 Tinkercad', '[2] 5.2 Experimental Exercises', '[3] 4 Equipment', '[4] 9 Assignment', '[5] 5.4 Post-Lab Assignments']
+Gate: answer
+Qwen reply (attempt 1): 'The Tinkercad screenshot is part of the pre-laboratory exercises. [1]'
+Search 'how long is the pulse for full speed counterclockwise' -> ['[1] 7.1 Motion Control', '[2] 3.4 Servomotors', '[3] 3.4 Servomotors', '[4] 7.1 Motion Control', '[5] 3.5 BOE-Bot Continuous Rotation Servomotor: Hardware']
+Gate: answer
+Qwen reply (attempt 1): 'A 1.7 ms pulse duration causes the servomotor to turn counterclockwise at full speed [2].'
+Search 'In the hub and spoke network for the XBee exercise, what is the hub?' -> ['[1] 7.2.3 XBee Communication Networks', '[2] 7.2.4 Wiring your XBee Module', '[3] 7.2.6 Exercise 1: Transmitting data with the XBee Module', '[4] 2 Objectives', '[5] 7.2.1 What is XBee?']
+Gate: answer
+Qwen reply (attempt 1): 'The hub in the hub and spoke network is the XBee located at the Teaching Assistant (TA) bench [1].'
+Search 'my sketch wont compile after i pasted the sentry code from the pdf, why?' -> ['[1] 7.2.6 Exercise 1: Transmitting data with the XBee Module', '[2] 8 Exploration Exercises', '[3] 7.2.7 Exercise 2: Receiving data with the XBee Module', '[4] 8.1 Vowels and Consonants and Y, Oh My!', '[5] 8.1 Vowels and Consonants and Y, Oh My!']
+Gate: answer
+Qwen reply (attempt 1): 'Check for extraneous characters like blank spaces or newlines that appear when pasting PDF code directly into your Arduino sketch [1]. These unwanted characters prevent the compiler from recognizing valid syntax and cause the sketch to fail to compile [1]. You must manually clean the code by removing these artifacts before uploading it to your board [2].'
+Graded-work hint draft 1: 'Start by copying the provided Serial2 communication code into your sketch file, then replace the LED output logic with a call to Serial2.print() that sends the character read from Serial when the push button is pressed.'
+Graded-work hint draft 1: 'Compare the single "Hello World!" print statement in the setup function to the continuously updating counter values in the loop function and explain why the output frequency differs.'
+Search 'Which pins do I attach my servomotors to?' -> ['[1] 8 Exploration Exercises', '[2] 7 Experimental Exercises', '[3] 7.3 Introduction to Using a Breadboard', '[4] 4 Equipment', '[5] 7.1 Installing Arduino Software']
+Gate: not covered
+Search 'What is the Sentry bot and what does it do?' -> ['[1] 1 Abstract', '[2] 7 Experimental Exercises', '[3] 2 Objectives', '[4] 3 Background', '[5] 7.1 Installing Arduino Software']
+Gate: not covered
+Search 'How do I calibrate my continuous rotation servos?' -> ['[1] 9 Assignment', '[2] 8 Exploration Exercises', '[3] 8 Exploration Exercises', '[4] 7.2 Tinkercad', '[5] 7 Experimental Exercises']
+Gate: not covered
+Search 'How do I use a QTI sensor to follow a line?' -> ['[1] 3.4 Servomotors', '[2] 7.1 Motion Control', '[3] 7.1 Motion Control', '[4] 8 Exploration Exercises', '[5] 3.4 Servomotors']
+Gate: answer
+Qwen reply (attempt 1): "The lab manual does not describe using a QTI sensor to follow a line. Instead, it states that in a later lab you will use sensors designed to read whether the 'bot is centered on a dark line placed on a light background [1]. These sensors will provide feedback to the 'bot so it can use a closed-loop control system to follow the line [1]."
+Writer said the passages don't answer it: "The lab manual does not describe using a QTI sensor to follow a line. Instead, it states that in a later lab you will use sensors designed to read whether the 'bot is centered on a dark line placed on a light background [1]. These sensors will provide feedback to the 'bot so it can use a closed-loop control system to follow the line [1]."
+Graded-work hint draft 1: 'Start by connecting the servos to pins 11 and 12, powering the Arduino, and running the sample code to observe the basic movement before adjusting the pulse widths to 1500µs on both servos so they remain stationary.'
+Graded-work hint rejected by review: 'FAIL'
+Graded-work hint draft 2: 'Test the current code by sending a 1500µs pulse to both servos to verify they remain stationary, then modify the pulse values to 1300µs and 1700µs to observe how the bot begins turning.'
+Graded-work hint draft 1: "Start by copying the flashing red LED sketch from the EGRWiki example into a new file and modify the logic to compare the incoming character's ASCII value against the specific codes for vowels, Y, and consonants."
+Graded-work hint draft 1: 'Start by comparing the theoretical rotation speed you calculated in the pre-lab with the actual revolutions per minute you observe when the BOE-Bot moves in an open-loop system.'
+Search 'What is the capital of France?' -> ['[1] 8.1 Vowels and Consonants and Y, Oh My!', '[2] 8.1 Vowels and Consonants and Y, Oh My!', '[3] 6 Pre-Laboratory Exercises', '[4] 3.5 BOE-Bot Continuous Rotation Servomotor: Hardware', '[5] 5 Description of Laboratory Components']
+Search 'what does the reset button do' -> ['[1] 3.3 The CX-Shield', '[2] 3.4 Servomotors', '[3] 3.4 Servomotors', '[4] 3.5 BOE-Bot Continuous Rotation Servomotor: Hardware', '[5] 7.1 Motion Control']
+Gate: answer
+Qwen reply (attempt 1): 'Pressing the Reset button causes the Arduino to start rerunning the code uploaded to it [1].'
+Search 'can i use the free web-based version Arduino?' -> ['[1] 7.1 Installing Arduino Software', '[2] 8 Exploration Exercises', '[3] 7.3 Introduction to Using a Breadboard', '[4] 8 Exploration Exercises', '[5] 4 Equipment']
+Gate: answer
+Qwen reply (attempt 1): 'No, the free web-based version of Arduino does not allow for a sufficient amount of compilation time per day [1]. You must download the latest Arduino IDE from the official website to ensure adequate compilation resources [1].'
+Search 'what color should the LED have for checkpoint 2' -> ['[1] 7.2 Tinkercad', '[2] 7.3 Introduction to Using a Breadboard', '[3] 4 Equipment', '[4] 8 Exploration Exercises', '[5] 7.1 Installing Arduino Software']
+Gate: answer
+Qwen reply (attempt 1): 'The LED should glow purple for checkpoint 2. [1]'
+Search 'How to ground the LED on the bot breadboard?' -> ['[1] 7.3 Introduction to Using a Breadboard', '[2] 7.2 Tinkercad', '[3] 9 Assignment', '[4] 4 Equipment', '[5] 5.2 Experimental Exercises']
+Gate: answer
+Qwen reply (attempt 1): "Connect the shield's GND port to the row attached to the LED's shorter lead [1]."
+Search 'what is counter?' -> ['[1] 8 Exploration Exercises', '[2] 9 Assignment', '[3] 8 Exploration Exercises', '[4] 5.4 Post-Lab Assignments', '[5] 5.1 Pre-Laboratory Exercises and Assignment']
+Gate: answer
+Qwen reply (attempt 1): 'The variable `counter` is a global integer created outside the `setup()` and `loop()` methods [1]. It is initialized to zero and incremented by one each time the `loop()` function runs [5]. This variable is printed to the Serial Monitor continuously, whereas "Hello World!" is printed only once during the initial `setup()` call [3].'
+Graded-work hint draft 1: 'Compare the single "Hello World!" print statement in the setup function to the continuous loop of counter values printed in the loop function to explain why the output differs.'
+Search 'where to connect QTIs?' -> ['[1] 7.3 Introduction to Using a Breadboard', '[2] 8 Exploration Exercises', '[3] 4 Equipment', '[4] 7.2 Tinkercad', '[5] 9 Assignment']
+Gate: not covered
+Search 'where to connect a capacitor?' -> ['[1] 7.3 Introduction to Using a Breadboard', '[2] 8 Exploration Exercises', '[3] 4 Equipment', '[4] 7.2 Tinkercad', '[5] 8 Exploration Exercises']
+Gate: not covered
+Search 'help with 110 lecture slides' -> ['[1] 8.1 Vowels and Consonants and Y, Oh My!', '[2] 9 Assignment', '[3] 9 Assignment', '[4] 7.2.7 Exercise 2: Receiving data with the XBee Module', '[5] 5 Pre-Laboratory Assignment']
+Gate: not covered
+Search 'How do I know if my XBee is inserted properly?' -> ['[1] 1 Abstract', '[2] 3.3 The CX-Shield', '[3] 7.2.1 What is XBee?', '[4] 8.1 Vowels and Consonants and Y, Oh My!', '[5] 7.2.6 Exercise 1: Transmitting data with the XBee Module']
+Gate: not covered
+Search 'what is a sketch?' -> ['[1] 8 Exploration Exercises', '[2] 7.1 Installing Arduino Software', '[3] 5 Pre-Laboratory Assignment', '[4] 8.1 Vowels and Consonants and Y, Oh My!', '[5] 7.2.6 Exercise 1: Transmitting data with the XBee Module']
+Evidence check recovered passage 8 Exploration Exercises using 'a program in arduino is called a "sketch" and comes with setup() and loop() methods.'
+Gate: answer
+Qwen reply (attempt 1): 'A program in Arduino is called a "sketch" [1].'
+Search 'how do I wire up the pushbutton?' -> ['[1] 7.2.6 Exercise 1: Transmitting data with the XBee Module', '[2] 6 Equipment', '[3] 7.3 Introduction to Using a Breadboard', '[4] 7.1 Motion Control', '[5] 7.1 Motion Control']
+Gate: not covered
+Search 'what does tx and rx mean?' -> ['[1] 7.2.6 Exercise 1: Transmitting data with the XBee Module', '[2] 7.2.4 Wiring your XBee Module', '[3] 7.2.7 Exercise 2: Receiving data with the XBee Module', '[4] 7.2.5 Serial Communication for the Arduino ATMEGA 2560', '[5] 3.2 Block Diagrams']
+Evidence check returned an invalid quote: '2 | The TX and RX pins will be wired to Serial 2 on the communication bus.'
+Gate: not covered
+Search 'what is serial and serial2?' -> ['[1] 7.2.6 Exercise 1: Transmitting data with the XBee Module', '[2] 7.2.5 Serial Communication for the Arduino ATMEGA 2560', '[3] 7.2.4 Wiring your XBee Module', '[4] 7.2.2 Serial Communication with the XBee', '[5] 7.2.7 Exercise 2: Receiving data with the XBee Module']
+Gate: answer
+Qwen reply (attempt 1): "Serial is the Arduino port connected to the USB–to–TTL chip reserved for PC communication, while Serial2 is the dedicated port used for XBee communication on the CX-Bot [2]. Serial2 is specifically assigned to the XBee module, which operates on pins 16 (TX) and 17 (RX) [2]. The code in the lab initializes Serial2 at 9600 baud to handle data transmission between the 'bot and the Sentry robot [1]."
+Search 'When should the on-board RGB LED flash red in the Built-in RGB LED sample sketch, during the setup before the XBee receive test?' -> ['[1] 8.1 Vowels and Consonants and Y, Oh My!', '[2] 7.2.7 Exercise 2: Receiving data with the XBee Module', '[3] 7.2.6 Exercise 1: Transmitting data with the XBee Module', '[4] 1 Abstract', '[5] 9 Assignment']
+Gate: answer
+Qwen reply (attempt 1): 'The RGB LED flashes red because the sample code in the EGRWiki "Simple with functions" sketch is configured to display a flashing red light by default [2]. You must upload this specific sketch to your \'bot to observe the red flashing behavior before modifying it for the XBee receive test [2].'
+Search 'How do I add a comment in Arduino code?' -> ['[1] 8 Exploration Exercises', '[2] 8.1 Vowels and Consonants and Y, Oh My!', '[3] 4 Pre-Laboratory Exercises', '[4] 7.1 Motion Control', '[5] 8 Exploration Exercises']
+Gate: answer
+Qwen reply (attempt 1): 'To add a comment in Arduino code, use the double slash syntax // followed by your text, such as // put your main code here [1].'
+Search 'what values should my pre-lab resistors have?' -> ['[1] 4.1 Working with resistors', '[2] 6.5 Kirchhoff’s Laws', '[3] 6.1 Equipment', '[4] 5 Pre-Laboratory Assignment', '[5] 4.2.1 Voltage Measurements in Tinkercad']
+Gate: answer
+Qwen reply (attempt 1): 'Select four different resistor values from the list 43 Ω, 100 Ω, 220 Ω, 470 Ω, 1 kΩ, 2 kΩ, 4.7 kΩ, 5.1 kΩ, 10 kΩ, or 20 kΩ [5].'
+Search 'Why do the resistor values i measure with the multimeter differ a lot from expected values?' -> ['[1] 6.3 Resistance Measurement', '[2] 6.2 DC Measurements', '[3] 8 Assignment', '[4] 8 Assignment', '[5] 4.2.1 Voltage Measurements in Tinkercad']
+Gate: answer
+Qwen reply (attempt 1): "The measured resistor values differ from expected values because the multimeter introduces measurement noise and bias due to its internal resistance, causing the measured value to be the actual value plus these disturbances [1]. Additionally, the actual value of the resistor is a deterministic but unknown true value that may fall within a range defined by the manufacturer's tolerance around the nominal value [1]."
+Search 'What output voltage should the DC power supply be set to for Section 6.4?' -> ['[1] 6.4 Current, Voltage and Ohm’s Law', '[2] 6.2 DC Measurements', '[3] 6.5 Kirchhoff’s Laws', '[4] 8 Assignment', '[5] 3 Background']
+Gate: answer
+Qwen reply (attempt 1): 'Set the DC power supply output to 10 V for Section 6.4 [1].'
+Search 'how to verify KVL?' -> ['[1] 6.5 Kirchhoff’s Laws', '[2] 8 Assignment', '[3] 6.5 Kirchhoff’s Laws', '[4] 4.2.2 Current Measurement in Tinkercad', '[5] 6.5 Kirchhoff’s Laws']
+Gate: answer
+Qwen reply (attempt 1): "To verify Kirchhoff's Voltage Law (KVL), apply KVL around all three loops in the circuit and substitute your measured voltage drops [1]. You must show the TA your voltage measurements and the resulting KVL calculations for each loop [1]. Include these three KVL equations as Deliverable (4) in your lab assignment [2]."
+Search 'What voltage to set for the Kirchhoff circuit?' -> ['[1] 6.5 Kirchhoff’s Laws', '[2] 4.2.2 Current Measurement in Tinkercad', '[3] 6.5 Kirchhoff’s Laws', '[4] 6.4 Current, Voltage and Ohm’s Law', '[5] 8 Assignment']
+Gate: answer
+Qwen reply (attempt 1): "Set the DC power supply to 2 V for the Kirchhoff's Laws circuit [1]."
+Search 'Which button measures resistance in the multimeter?' -> ['[1] 6.3 Resistance Measurement', '[2] 2 Objectives', '[3] 1 Abstract', '[4] 8 Assignment', '[5] 8 Assignment']
+Gate: answer
+Qwen reply (attempt 1): 'Press the button labeled Ω 2W to set the multimeter to measure resistance [1].'
+Search 'what should i print to the serial monitor for the rfid?' -> ['[1] 6.4 RFID and 16x2 LCD', '[2] 8 Exploration Exercises', '[3] 8 Exploration Exercises', '[4] 6.5 3-Pin PING))) Sensor and Serial Monitor', '[5] 8.1 Vowels and Consonants and Y, Oh My!']
+Gate: answer
+Qwen reply (attempt 1): 'You should print the RFID tag characters (including special codes like carriage return and line feed) to the Serial Monitor by running the "Simple" code first, then modify the "Simple with Storage" code to display the stored tag array on the LCD while also printing it to the Serial Monitor [1].'
+Search 'what am i doing with the led and color sensor?' -> ['[1] 6.2 Color Sensor and On-Board RGB LED', '[2] Slide 2: Agenda', '[3] 2 Objectives', '[4] Slide 17: Before You Leave', '[5] 7 Assignment']
+Gate: answer
+Qwen reply (attempt 1): "You are building a color replicator that uses a color sensor to determine an object's color and an on-board RGB LED to replicate that color [1]. The system integrates sample codes so the LED displays the RGB values detected by the sensor instead of receiving them from the user via the Serial Monitor [1]. You must verify the system works by placing different colored papers in front of the sensor and ensuring the displayed RGB levels match the object's color [1]."
+Search 'where should i print for the ping exercise?' -> ['[1] 6.5 3-Pin PING))) Sensor and Serial Monitor', '[2] 6.4 RFID and 16x2 LCD', '[3] 8 Exploration Exercises', '[4] 2 Objectives', '[5] Slide 2: Agenda']
+Gate: answer
+Qwen reply (attempt 1): 'You should print the distance values to the Serial Monitor to verify the Ping sensor is working correctly [1]. The lab instructions explicitly state to measure the distance between the bot and objects while ensuring values are displayed in your serial monitor [1]. You may also print status messages like "Too close," "Too far," or "Just right" based on the detected distance [1].'
+Search 'where should i print for the rfid exercise?' -> ['[1] 6.4 RFID and 16x2 LCD', '[2] 2 Objectives', '[3] Slide 11: Radio-Frequency Identification Reader (RFID)', '[4] Slide 2: Agenda', '[5] 8 Exploration Exercises']
+Gate: answer
+Qwen reply (attempt 1): "Print the RFID tag information to the Serial Monitor by using Serial1 (Pin 19) for data reception [3]. You must also display the tag on the 16x2 LCD starting in the top left corner with no cursor or blinking space [1]. Ensure the RFID reader is connected to the CX-Bot's dedicated bus and that Serial1 is configured for the Serial Monitor [5]."
