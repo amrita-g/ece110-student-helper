@@ -1,0 +1,4 @@
+run,learning_rate,rank,layers,optimizer,start_val_loss,best_val_loss,best_iteration,last_iteration,stopped_early,minutes,base_finished,base_no_thinking,base_abstain_right,base_cited,finished,no_thinking,abstain_right,cited,answers_ok,dev_pass_rate,dev_answer_correct
+lr5e-05_r8_l32_adam,5e-05,8,32,adam,1.649,0.8153,275,375,1,15.5,1.0,1.0,0.667,0.875,1.0,1.0,0.833,0.75,1,,
+lr5e-05_r8_l24_adam,5e-05,8,24,adam,1.649,0.8374,250,350,1,13.3,1.0,1.0,0.667,0.875,1.0,1.0,0.75,0.625,1,,
+lr5e-05_r8_l16_adam,5e-05,8,16,adam,1.649,0.9036,250,350,1,11.9,1.0,1.0,0.667,0.875,1.0,1.0,0.417,0.125,0,,

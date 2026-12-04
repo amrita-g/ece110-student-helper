@@ -1,12 +1,14 @@
-"""Qwen3-1.7B through MLX: one background process keeps the model loaded.
+"""Qwen through MLX: one background process keeps the model loaded.
 
 The model runs in the .venv-sft environment (mlx_worker.py); this file starts that worker
 and sends it chat messages. By default only the base model is loaded. Pass an adapter
-folder (for example models/socratic-lora-v2) to answer with a LoRA adapter instead.
+folder (models/writer-lora, made by src/training/run_sft.py) to write answers with it.
 
     llm = Qwen()                      # base Qwen3-1.7B (4-bit)
-    llm = Qwen(model="Qwen/Qwen3-4B-MLX-4bit")   # a bigger model (downloaded the first time, ~2.3 GB)
-    llm.answer(messages)              # an answer: up to 512 tokens, temperature 0.3
+    llm = Qwen(model="mlx-community/Qwen3.5-4B-MLX-4bit")                         # the model we use
+    llm = Qwen("models/writer-lora", model="mlx-community/Qwen3.5-4B-MLX-4bit")   # + fine-tuned writer
+    llm.answer(messages)              # an answer (the adapter's, if one is loaded), temperature 0.3
+    llm.base_answer(messages)         # an answer from the base model, even with an adapter loaded
     llm.classify(messages)            # a short label (ON / OFF): up to 48 tokens, temperature 0
 """
 import atexit
@@ -41,8 +43,13 @@ class Qwen:
     def __init__(self, adapter=None, model=None):
         self.adapter = str(adapter) if adapter else "none"   # "none": base model only
         self.model = model or DEFAULT_MODEL
-        if adapter and self.model != DEFAULT_MODEL:
-            raise ValueError("The LoRA adapters were trained on Qwen3-1.7B; they can't be loaded on another model.")
+        if adapter:
+            config = Path(adapter) / "adapter_config.json"
+            if not config.exists():
+                raise ValueError(f"{adapter} has no adapter_config.json: train one with src/training/run_sft.py")
+            trained_on = json.loads(config.read_text()).get("model")
+            if trained_on != self.model:
+                raise ValueError(f"{adapter} was trained on {trained_on}, not {self.model}: pass --model {trained_on}")
         self.process = None
         self.lock = threading.Lock()   # the web app may call from several threads
         atexit.register(self.stop)
@@ -98,6 +105,10 @@ class Qwen:
         Returns "" if the model ran out of tokens before finishing."""
         reply = self._ask(messages, base=self.adapter == "none")
         return reply.rsplit("</think>", 1)[-1].strip()
+
+    def base_answer(self, messages):
+        """An answer from the base model, even when an adapter is loaded (hints, comparisons)."""
+        return self._ask(messages, base=True).rsplit("</think>", 1)[-1].strip()
 
     def classify(self, messages):
         """A short label from the base model (temperature 0, thinking off)."""

@@ -1,0 +1,28 @@
+{
+  "fingerprint": "c9d519ffa424",
+  "settings": {
+    "writer_model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+    "top_k": 5,
+    "search_mode": "rerank",
+    "memory_turns": 3,
+    "continuation_chars": 400,
+    "rerank_model": "BAAI/bge-reranker-base",
+    "rerank_candidates": 20,
+    "abbreviations": {
+      "tx": "transmit",
+      "rx": "receive",
+      "pot": "potentiometer",
+      "pots": "potentiometers",
+      "gnd": "ground",
+      "pwm": "pulse width modulation",
+      "cw": "clockwise",
+      "ccw": "counterclockwise",
+      "dmm": "multimeter",
+      "kvl": "Kirchhoff's voltage law",
+      "kcl": "Kirchhoff's current law",
+      "vcc": "5V power",
+      "ir": "infrared",
+      "mega": "ATMEGA 2560"
+    }
+  }
+}

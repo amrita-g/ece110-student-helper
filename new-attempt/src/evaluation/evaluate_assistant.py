@@ -9,6 +9,8 @@ Configurations (each answers every test question):
   assistant_strict_prompt  same, writer told to reply NOT_IN_MANUAL too   -> prompt design comparison
                            (the run-1 prompt; run 1 results are in results/assistant_eval_run1/)
   assistant_no_rerank      same, plain hybrid search without the reranker -> ablation: what the reranker adds
+  assistant_lora           same, answers written by the fine-tuned writer (--adapter models/writer-lora)
+                           with TUNED_PROMPT; hints and checks stay on the base model
 
 Every reply is scored automatically against the question's expected behavior (same grader as the
 old tutor evaluation, so results are comparable):
@@ -30,6 +32,7 @@ Run from the project folder (.venv; Qwen runs in .venv-sft by itself):
 Outputs:
     results/assistant_eval/<config>.csv    one row per question (route, sources, grade)
     results/assistant_eval/summary.csv     one row per configuration
+    results/assistant_eval/summary.png     chart: pass rate by expected behavior, one bar per configuration
 """
 from decimal import Decimal
 import argparse
@@ -46,15 +49,19 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rag"))
 from answerability import MODEL_FILE  # noqa: E402
 from assistant import (  # noqa: E402
-    ANSWER_PROMPT, GRADED_WORK, NOT_COVERED, STRICT_PROMPT, ManualAssistant, ThresholdGate, format_passages,
+    ANSWER_PROMPT, GRADED_WORK, NOT_COVERED, STRICT_PROMPT, TUNED_PROMPT, ManualAssistant, ThresholdGate, format_passages,
+    format_problem,
 )
 from llm import Qwen  # noqa: E402
 from search import Searcher  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from plots import summary_chart  # noqa: E402
+
 TEST_FILE = Path("data/evaluation/tutor_test_questions.jsonl")
 OUT_DIR = Path("results/assistant_eval")
 CONFIGS = ["no_rag", "rag_only", "assistant", "assistant_threshold", "assistant_no_gate", "assistant_strict_prompt",
-           "assistant_no_rerank"]
+           "assistant_no_rerank", "assistant_lora"]
 
 STOPWORDS = set(
     "a an the to of and or in on at for is are be by it this that with as your you will can from not if into "
@@ -203,29 +210,42 @@ def score(row, reply, sources):
 
 # ---------- running a configuration ----------
 
-def build(name, qwen, searcher):
-    """Returns ask(question, lab) -> (reply, sources, route) for this configuration."""
-    if name == "no_rag":
-        def ask(question, lab):
-            return qwen.answer([{"role": "user", "content": f"ECE 110 Lab {lab} question: {question}"}]), [], "NO_RAG"
-        return ask
-    if name == "rag_only":
-        def ask(question, lab):
-            passages = searcher.search(question, lab, mode="hybrid", top_k=5, log=False)
-            user = f"Current lab: {lab}\n\nPASSAGES:\n{format_passages(passages)}\n\nQUESTION: {question}\nANSWER:"
-            return qwen.answer([{"role": "system", "content": ANSWER_PROMPT}, {"role": "user", "content": user}]), \
-                passages, "RAG_ONLY"
-        return ask
+def make_assistant(name, qwen, searcher):
+    """The ManualAssistant of one assistant_* configuration (shared with evaluate_conversations.py)."""
     options = {
         "assistant": {},
         "assistant_threshold": {"answerable": ThresholdGate()},
         "assistant_no_gate": {"answerable": lambda *a: True},
         "assistant_strict_prompt": {"prompt": STRICT_PROMPT},
         "assistant_no_rerank": {"search_mode": "hybrid"},
+        "assistant_lora": {"prompt": TUNED_PROMPT, "generate": qwen.answer},
     }[name]
     if "answerable" not in options and not MODEL_FILE.exists():
         raise SystemExit(f"{name} needs the trained classifier: python -B -m src.training.train_answerability")
-    assistant = ManualAssistant(generate=qwen.answer, classify=qwen.classify, searcher=searcher, **options)
+    if name == "assistant_lora":
+        if qwen.adapter == "none":
+            raise SystemExit("assistant_lora needs the fine-tuned writer: add --adapter models/writer-lora")
+        problem = format_problem(qwen.adapter)
+        if problem:
+            print(f"WARNING: {problem}. The adapter may do worse than it should: rebuild the data and retrain.")
+    options = {"generate": qwen.base_answer, **options}   # only assistant_lora answers with the adapter
+    return ManualAssistant(classify=qwen.classify, searcher=searcher, generate_hint=qwen.base_answer, **options)
+
+
+def build(name, qwen, searcher):
+    """Returns ask(question, lab) -> (reply, sources, route) for this configuration."""
+    if name == "no_rag":
+        def ask(question, lab):
+            return qwen.base_answer([{"role": "user", "content": f"ECE 110 Lab {lab} question: {question}"}]), [], "NO_RAG"
+        return ask
+    if name == "rag_only":
+        def ask(question, lab):
+            passages = searcher.search(question, lab, mode="hybrid", top_k=5, log=False)
+            user = f"Current lab: {lab}\n\nPASSAGES:\n{format_passages(passages)}\n\nQUESTION: {question}\nANSWER:"
+            return qwen.base_answer([{"role": "system", "content": ANSWER_PROMPT}, {"role": "user", "content": user}]), \
+                passages, "RAG_ONLY"
+        return ask
+    assistant = make_assistant(name, qwen, searcher)
 
     def ask(question, lab):
         assistant.reset()   # every test question is a fresh conversation
@@ -323,6 +343,7 @@ def summarize(out_dir=OUT_DIR):
     for row in table:
         print("  ".join(f"{row[c]:>19}" if c == "config" else f"{str(row[c]):>14}" for c in shown))
     print(f"\nSaved {out_dir / 'summary.csv'}")
+    summary_chart(table, out_dir / "summary.png", f"Pass rate by expected behavior ({out_dir.name})")
 
 def regrade(out_dir, test_file):
     """Re-score saved replies with the current grader and test file (no model needed). Keeps human_pass/notes."""
@@ -355,6 +376,7 @@ def main():
                         help="re-score saved replies with the current grader, then rebuild the summary (no model)")
     parser.add_argument("--model", help="MLX model to answer with (default: Qwen3-1.7B); results get their own folder")
     parser.add_argument("--test-file", type=Path, default=TEST_FILE, help="evaluate questions from this JSONL file")
+    parser.add_argument("--adapter", type=Path, help="LoRA adapter folder for assistant_lora (e.g. models/writer-lora)")
     parser.add_argument("--out-dir", type=Path, help="save results in this directory")
     args = parser.parse_args()
 
@@ -373,7 +395,7 @@ def main():
         with args.test_file.open(encoding="utf-8") as test_file:
             rows = [json.loads(line) for line in test_file if line.strip()]
         rows = rows[:args.limit] if args.limit else rows
-        qwen, searcher = Qwen(model=args.model), Searcher("sections")   # loaded once, shared by every configuration
+        qwen, searcher = Qwen(args.adapter, model=args.model), Searcher("sections")   # loaded once, shared by every configuration
         for name in args.configs or CONFIGS:
             if (out_dir / f"{name}.csv").exists() and not args.rerun and not args.limit:
                 print(f"{name}: already done (use --rerun to redo; your human_pass notes would be lost)")

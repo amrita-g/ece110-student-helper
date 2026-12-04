@@ -1,0 +1,28 @@
+{
+  "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+  "fine_tune_type": "lora",
+  "num_layers": 8,
+  "lora_parameters": {
+    "rank": 16,
+    "scale": 20.0,
+    "dropout": 0.0,
+    "keys": [
+      "linear_attn.in_proj_a",
+      "linear_attn.in_proj_b",
+      "linear_attn.in_proj_qkv",
+      "linear_attn.in_proj_z",
+      "linear_attn.out_proj",
+      "mlp.down_proj",
+      "mlp.gate_proj",
+      "mlp.up_proj",
+      "self_attn.k_proj",
+      "self_attn.o_proj",
+      "self_attn.q_proj",
+      "self_attn.v_proj"
+    ]
+  },
+  "trained_on": "Qwen/Qwen3.5-4B",
+  "trained_with": "PyTorch + PEFT",
+  "gpu": "NVIDIA RTX A5000",
+  "data_fingerprint": "5057cb92edd25940"
+}

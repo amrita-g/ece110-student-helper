@@ -1,0 +1,2 @@
+config,turns,turn_pass_rate,answer_ok_rate,memory_ok_rate,conversations_all_passed,pass_first,pass_followup,pass_clarification_answer,pass_new_topic,pass_off_topic,pass_graded_work
+assistant,23,0.783,0.826,0.87,6/11,0.909,0.857,1,0.5,0,0

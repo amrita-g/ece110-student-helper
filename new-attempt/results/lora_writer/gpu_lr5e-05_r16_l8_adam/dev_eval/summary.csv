@@ -1,0 +1,2 @@
+config,questions,pass_rate,auto_pass_rate,pass_unseen,pass_seen,answer_correct,useful_hint_rate,leak_rate,says_ask_ta,declines_off_topic,asks_clarification,answers_cited,valid_citations,evidence_in_context,fallback_rate,guarded_rate,mean_seconds,human_checked,human_disagrees
+assistant_lora,42,0.286,0.286,0.333,0,0,0.143,0.143,1,1,1,0,1,0.917,0.786,0.143,18.23,0,0

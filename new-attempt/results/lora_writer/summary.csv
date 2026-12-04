@@ -1,0 +1,10 @@
+run,learning_rate,rank,layers,optimizer,start_val_loss,best_val_loss,best_iteration,last_iteration,stopped_early,minutes,dev_pass_rate,dev_answer_correct
+gpu_lr5e-05_r8_l16_adam,5e-05,8,16,adam,1.4693,0.7969,250,450,1,11.6,0.286,0
+gpu_lr5e-05_r8_l16_adamw,5e-05,8,16,adamw,1.4693,0.7977,250,450,1,11.6,0.286,0
+gpu2_lr5e-05_r8_l32_adam,5e-05,8,32,adam,1.649,0.8153,275,375,1,15.5,0.595,0.5
+gpu2_lr5e-05_r8_l24_adam,5e-05,8,24,adam,1.649,0.8374,250,350,1,13.3,0.524,0.375
+gpu_lr5e-05_r16_l8_adam,5e-05,16,8,adam,1.4693,0.9227,250,450,1,10.4,0.286,0
+gpu_lr5e-05_r8_l8_adam,5e-05,8,8,adam,1.4693,0.9242,450,650,1,14.9,,
+gpu_lr0.0001_r8_l8_adam,0.0001,8,8,adam,1.4693,0.9274,250,450,1,10.4,,
+gpu_lr2e-05_r8_l8_adam,2e-05,8,8,adam,1.4693,0.9639,666,666,0,15.5,,
+gpu_lr5e-05_r8_l4_adam,5e-05,8,4,adam,1.4693,0.9671,500,666,1,14.5,,

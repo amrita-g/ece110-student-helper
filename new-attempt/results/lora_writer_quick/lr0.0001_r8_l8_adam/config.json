@@ -1,0 +1,42 @@
+{
+  "model": "mlx-community/Qwen3.5-4B-MLX-4bit",
+  "train": true,
+  "data": "data/sft/writer",
+  "fine_tune_type": "lora",
+  "mask_prompt": true,
+  "batch_size": 1,
+  "grad_accumulation_steps": 4,
+  "grad_checkpoint": true,
+  "num_layers": 8,
+  "iters": 10,
+  "learning_rate": 0.0001,
+  "lr_schedule": {
+    "name": "cosine_decay",
+    "warmup": 1,
+    "warmup_init": 1e-07,
+    "arguments": [
+      0.0001,
+      1,
+      1e-05
+    ]
+  },
+  "optimizer": "adam",
+  "optimizer_config": {
+    "adam": {},
+    "adamw": {
+      "weight_decay": 0.01
+    }
+  },
+  "lora_parameters": {
+    "rank": 8,
+    "scale": 20.0,
+    "dropout": 0.05
+  },
+  "steps_per_report": 5,
+  "steps_per_eval": 5,
+  "save_every": 5,
+  "val_batches": -1,
+  "max_seq_length": 3072,
+  "seed": 0,
+  "adapter_path": "models/lora_runs_quick/lr0.0001_r8_l8_adam"
+}
