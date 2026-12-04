@@ -1,48 +1,90 @@
-# ECE 110 AI Student Helper
+# ECE 110 Lab Manual Assistant
 
-A local AI tutor for Duke ECE 110 labs. It helps students interpret lab materials, troubleshoot their work, and get hints for graded tasks.
+A local assistant that answers Duke ECE 110 students' lab questions from the Lab 0–3 manuals, with citations.
+It says when the manual doesn't cover a question, gives hints rather than answers for graded work, and runs fully
+offline on a Mac.
 
 ## What it Does
 
-Students select their current lab and ask questions in a terminal chat. The assistant searches the selected lab and earlier labs, reranks relevant passages, and uses Qwen3.5-4B to generate grounded replies with citations. It remembers follow-up context, asks for clarification when needed, and offers a guided next step when students request a graded solution.
+A student picks their current lab and asks a question in a terminal chat. The assistant searches the lab manuals
+with hybrid search (BGE embeddings + BM25), reranks the passages with a cross-encoder, and a trained
+logistic-regression gate decides whether the manual actually answers the question. If it does, Qwen3.5-4B
+(4-bit, MLX) writes a short answer that cites the passages; if not, the assistant says the manual doesn't cover it
+and points the student to a TA. Guardrails decline off-topic questions, ask a clarifying question when a question
+is vague, and turn requests for graded answers into hints. The assistant remembers the last few turns, so
+follow-up questions work. We also fine-tuned the writer with LoRA on a GPU cluster; it did not beat the base
+model, so the assistant ships with the base model.
 
 ## Quick Start
 
-Install the environment using [SETUP.md](SETUP.md), then run this from the repository root on an Apple Silicon Mac:
+On an Apple Silicon Mac, after installing the environment as described in [SETUP.md](SETUP.md):
 
 ```bash
 .venv/bin/python -B src/rag/chat.py --model mlx-community/Qwen3.5-4B-MLX-4bit
 ```
 
-Choose Lab 1 to try this question. This sample is from the saved [base-model evaluation, row T003](results/4_assistant_iterations/dev42/3_final_base/assistant.csv).
+Choose Lab 1, then ask a question. `/lab N` switches labs, `/reset` clears the conversation, `quit` exits.
+Sample output (row T003 of the [saved evaluation](results/4_assistant_iterations/dev42/3_final_base/assistant.csv)):
 
 > **Student:** In the hub and spoke network for the XBee exercise, what is the hub?  
 > **Assistant:** The hub in the hub and spoke network is the XBee located at the Teaching Assistant (TA) bench [1].  
-> **Source [1]:** Lab 1.pdf, p. 16, §7.2.3, “XBee Communication Networks”
+> **Source [1]:** Lab 1.pdf, p. 16, §7.2.3, "XBee Communication Networks"
+
+No Mac? The saved results in [results/](results/README.md) can be inspected directly, and the unit tests run
+without MLX (see [SETUP.md](SETUP.md)).
 
 ## Video Links
 
-- Demo video — direct link pending.
-- Technical walkthrough — direct link pending.
+- Demo video: *link to be added*
+- Technical walkthrough: *link to be added*
 
 ## Evaluation
 
-The interactive assistant uses the **base Qwen3.5-4B writer**. On the same 42-question development set, it passed eight more questions than the strongest scored cluster LoRA writer.
+A reply passes when it does what the question needs: answers correctly, says the manual doesn't cover it,
+declines an off-topic question, asks for clarification, or gives a hint without the answer for graded work.
+Question sets and the train / validation / test split are described in [data/README.md](data/README.md); every
+experiment, with the files behind each number, is in [results/README.md](results/README.md).
 
-| Writer | Overall pass rate | Direct-answer correctness |
-|---|---:|---:|
-| Base Qwen3.5-4B | 33/42 (78.6%) | 83.3% |
-| Best scored cluster LoRA writer (rank 8, 32 layers, Adam, learning rate `5e-5`) | 25/42 (59.5%) | 50.0% |
+**Final system** (base Qwen3.5-4B + reranker + trained gate):
 
-[Base results](results/6_lora_writer/base_dev_eval/summary.csv) · [LoRA results](results/6_lora_writer/gpu2_lr5e-05_r8_l32_adam/dev_eval/summary.csv) · [Sweep summary](results/6_lora_writer/summary.csv) · [Comparison chart](results/6_lora_writer/stage_b.png) · [Cluster training log](results/6_lora_writer/gpu2_lr5e-05_r8_l32_adam/log.txt) · [Training steps](docs/TRAINING_STEPS.md)
+| Evaluation | Result |
+|---|---|
+| Validation, 42 questions (`dev42`) | **33/42 (78.6%)** pass; 83.3% of direct answers correct |
+| Extra AI-written set, 50 questions (`general50`) | **47/50 (94%)** |
+| Conversation memory, 11 conversations / 23 turns | **18/23 turns (78%)** pass both the answer and the memory check |
+| Held-out test, 65 handwritten questions | not run yet: it is run once, on the final system |
 
-- **General lab-manual benchmark:** the base assistant passed 47/50 (94.0%). See the [general benchmark summary](results/4_assistant_iterations/general50/4_final_base_and_lora/summary.csv).
-- **Retrieval:** reranking raised Hit@1 from 83.3% to 96.7% on 30 questions. Mean search time increased from about 7.5 ms to 874 ms. See the [reranker comparison](results/2_retrieval/retrieval_summary_general_lab_manual_questions.csv) and [earlier chunking and search experiments](docs/RETRIEVAL_EVALUATION.md).
-- **Conversation:** 18/23 turns passed the combined answer-and-memory check. See the [conversation summary](results/5_conversation_memory/summary.csv).
+**How we got there** (each step is an experiment in [results/](results/README.md)):
 
-The reported pass rates use the repository’s automatic grader. The trained LoRA adapters are in `models/lora_runs/` (see [models/README.md](models/README.md)). Earlier LoRA artifacts are in `src/experiments/legacy-lora/`.
+| Step | What we compared | Result |
+|---|---|---|
+| Writer model | Qwen3-1.7B, Gemma 4 E4B, Qwen3-4B, Qwen3.5-4B (same pipeline, dev42) | 0.41 → 0.48 → 0.55 → **0.62** |
+| Ablation (Qwen3-4B, dev42) | model alone → + search → + guardrails → + threshold gate → + trained gate → + strict prompt | 0.10 → 0.36 → 0.41 → 0.48 → 0.55 → 0.62 |
+| Retrieval (30 questions) | hybrid search vs + cross-encoder reranker | Hit@1 **0.83 → 0.97** (search time 7 ms → 0.9 s) |
+| Answer/abstain gate (held-out split) | fixed threshold → re-tuned threshold → logistic regression | balanced accuracy 0.65 → 0.82 → **0.85** (AUC 0.94) |
+| Assistant iterations (dev42 / general50) | clarification questions, grader fix, fixes from error analysis | dev42 0.786; general50 0.66 → 0.74 → **0.94** |
+| LoRA writer (dev42) | 7-run sweep (learning rate, rank, layers, Adam vs AdamW), then a 16/24/32-layer sweep after fixing a prompt mismatch | 0.29 → **0.60** (32 layers) vs base 0.79 |
+
+![LoRA writers vs the base model on the 42 validation questions](results/6_lora_writer/stage_b.png)
+
+**What didn't work, and why.** The first LoRA sweep scored 0.29 because training and inference used different
+chat templates, so every reply began with "Thinking Process…". After the fix, the best adapter answered more
+cautiously and less completely than the base model (50% vs 83% correct direct answers) with only 222 training
+examples. On the conversation set, the main errors are new-topic and mid-chat off-topic turns, where the
+assistant carried the previous topic over ([chart](results/5_conversation_memory/pass_by_role.png)). Scores come
+from an automatic grader, which we checked by reading replies; short correct answers can still be marked wrong.
 
 ## Individual Contributions
 
-- **Amrita Ganeriwalla:** Evaluated the lab assistant, reviewed failed responses, and worked on the model’s answerability and clarification behavior. Ran the local Socratic LoRA experiments and organized the final comparison evidence.
-- **Project partner [name pending]:** Ran the GPU-cluster LoRA fine-tuning experiments and evaluated the trained writer against the base-model results.
+We designed the system together and reviewed each other's work throughout; the split below shows who led each part.
+
+- **Emma:** Ran the GPU-cluster LoRA training and wrote the cluster training, import and checking scripts.
+  Diagnosed the prompt mismatch behind the first sweep's failure and reran the layer sweep. Wrote the handwritten
+  test questions and set up the train / validation / test split. Organized the data, results and models folders
+  and wrote the documentation.
+- **Amrita:** Built and evaluated the assistant's answer/abstain and clarification behavior and the manual-evidence
+  check. Wrote the extra AI-assisted question sets, the hint review and the grader fixes. Ran the local
+  Socratic-tutor LoRA experiments ([src/experiments/legacy-lora](src/experiments/legacy-lora)) and reorganized the
+  repository.
+- **Together:** retrieval and chunking experiments, writer model selection, the ablation, the seed training
+  examples, the conversation tests, and the final comparison and analysis.

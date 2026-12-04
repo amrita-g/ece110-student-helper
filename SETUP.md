@@ -1,35 +1,93 @@
-# Setup Instructions
+# Setup
 
-Run these commands from the `ece110-student-helper` repository root. The local Qwen backend uses MLX on Apple Silicon. Use Python 3.11, the version used for local development. The first run needs internet access to cache the public Hugging Face model and retrieval weights. Chat and evaluation do not require a hosted inference API or API key.
+Run every command from the repository root. The assistant runs entirely on your machine: there is no hosted API,
+no API key and no account to create. The first run needs internet access to download the public models from
+Hugging Face (about 3 GB in total); after that it works offline.
 
-## Install the local environment
+## Requirements
+
+- **Chat and full evaluations:** an Apple Silicon Mac (M1 or later; 16 GB memory recommended), because the writer
+  model runs with Apple MLX.
+- **Everything else** (search, the answer/abstain gate, unit tests, retrieval and gate evaluations): any machine
+  with Python 3.12.
+- **LoRA training only:** a Linux machine with an NVIDIA GPU (we used a 24 GB A5000), see
+  [docs/TRAINING_STEPS.md](docs/TRAINING_STEPS.md).
+
+## 1. Install
 
 ```bash
-python3.11 -m venv .venv
+python3.12 -m venv .venv
+```
+
+```bash
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-Use an existing `.venv` if it already has the project dependencies.
+`requirements.txt` installs MLX only on Apple Silicon Macs; on other machines the remaining steps except chat and
+the full evaluations still work.
 
-## Chat with the base model
+## 2. Chat with the assistant (Mac)
 
 ```bash
 .venv/bin/python -B src/rag/chat.py --model mlx-community/Qwen3.5-4B-MLX-4bit
 ```
 
-Pick Lab 1 and ask `In the hub and spoke network for the XBee exercise, what is the hub?` to try a cited answer. Use `/lab N` to switch labs, `/reset` to clear the conversation, and `quit` to exit. Once the models are cached, you can prefix the command with `HF_HUB_OFFLINE=1`. If the reranker cannot load in offline mode, retry with internet access and without that prefix.
+Pick Lab 1 and ask `In the hub and spoke network for the XBee exercise, what is the hub?` for a cited answer.
+Commands: `/lab N` switches labs, `/reset` clears the conversation, `quit` exits. Add `--debug` to see the passages
+found, the gate's decision and the raw model reply. Once the models are downloaded, you can put `HF_HUB_OFFLINE=1`
+in front of any command to skip the online check.
 
-## Run the 42-question development evaluation
+The models load on first use: the BGE embedder and reranker (search) and Qwen3.5-4B 4-bit (about 2.5 GB).
+
+## 3. Test without a Mac
+
+The unit tests use a stand-in for the language model, so they need no MLX:
 
 ```bash
-.venv/bin/python -B -m src.evaluation.evaluate_assistant assistant \
-  --model mlx-community/Qwen3.5-4B-MLX-4bit --out-dir results/local_dev_eval
+HF_HUB_OFFLINE=1 .venv/bin/python -B -m unittest -v src.rag.test_assistant
 ```
 
-The evaluation writes a summary and per-question results. Use a different output folder for a new run, or add `--rerun` to refresh an existing output. Saved [base and LoRA evaluation outputs](results/6_lora_writer/) are available for inspection without running MLX or accessing the training cluster.
+Retrieval and answer/abstain gate evaluations (no language model):
 
-## Course materials and training
+```bash
+.venv/bin/python -B -m src.evaluation.evaluate_retrieval_v2
+```
 
-The course-material manifest is `data/course_materials/manifest.csv`. The active assistant uses the indexed section chunks in `data/course_materials/`. The page and section preprocessing scripts live in `src/rag/`.
+```bash
+.venv/bin/python -B -m src.evaluation.check_answerability
+```
 
-See [cluster training and evaluation](docs/TRAINING_STEPS.md) for LoRA reproduction. The cluster dependencies are listed in `src/training/cluster/requirements.txt`.
+All saved results, including every model run, are in [results/](results/README.md) and can be inspected without
+running anything.
+
+## 4. Rerun the evaluations (Mac)
+
+The 42 validation questions (writes `summary.csv`, `summary.png` and one row per question to the chosen folder):
+
+```bash
+HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_assistant assistant --model mlx-community/Qwen3.5-4B-MLX-4bit --out-dir results/my_dev_run
+```
+
+Another question set: add `--test-file`, for example `data/extra_testing_material/general_lab_manual_questions.jsonl`.
+
+Conversation memory (11 multi-turn conversations):
+
+```bash
+HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_conversations --out-dir results/my_conversation_run
+```
+
+The best LoRA adapter is included in `models/lora_runs/`; add `assistant_lora --adapter
+models/lora_runs/gpu2_lr5e-05_r8_l32_adam` in place of `assistant` to evaluate it.
+
+## 5. Rebuild the data and models (optional)
+
+Everything below is already built and saved in the repository.
+
+| Step | Command |
+|---|---|
+| Split the lab manuals into section chunks | `.venv/bin/python src/rag/process_pdfs_sections.py` |
+| Retrain the answer/abstain gate | `HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.training.train_answerability` |
+| Build the LoRA training data | `HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.training.build_sft_data` |
+| Train LoRA on the GPU cluster and import it | [docs/TRAINING_STEPS.md](docs/TRAINING_STEPS.md) |
+
+The lab manuals are listed in [data/course_materials/manifest.csv](data/course_materials/manifest.csv).

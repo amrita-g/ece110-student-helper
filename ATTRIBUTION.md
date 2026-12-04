@@ -1,40 +1,62 @@
 # Attribution
 
-## Models
+## Pretrained models
 
-| Model | How it was used | Source |
+We did not pretrain any model. Each model is used under the license on its model card.
+
+| Model | How we used it | Source |
 |---|---|---|
-| BGE small English v1.5 | Frozen sentence embeddings for retrieval | [Model card](https://huggingface.co/BAAI/bge-small-en-v1.5) |
-| BGE reranker base | Cross-encoder reranking of retrieved lab passages | [Model card](https://huggingface.co/BAAI/bge-reranker-base) |
-| Qwen3.5-4B, MLX 4-bit | Local response generation and model-based checks | [MLX checkpoint](https://huggingface.co/mlx-community/Qwen3.5-4B-MLX-4bit) |
-| Qwen3.5-4B | Pretrained model adapted with LoRA in the GPU-cluster experiments | [Base checkpoint](https://huggingface.co/Qwen/Qwen3.5-4B) |
-| Qwen3-1.7B, Qwen3-4B, and Gemma 4 E4B | Earlier model comparisons | [Model comparison and model IDs](src/evaluation/compare_models.py) |
+| BGE small English v1.5 | Frozen sentence embeddings for search | [BAAI/bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5) |
+| BGE reranker base | Cross-encoder that reranks the retrieved passages | [BAAI/bge-reranker-base](https://huggingface.co/BAAI/bge-reranker-base) |
+| Qwen3.5-4B, MLX 4-bit | The answer writer and model-based checks (the shipped system) | [mlx-community/Qwen3.5-4B-MLX-4bit](https://huggingface.co/mlx-community/Qwen3.5-4B-MLX-4bit) |
+| Qwen3.5-4B | Base model for our LoRA fine-tuning on the GPU cluster | [Qwen/Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) |
+| Qwen3-1.7B, Qwen3-4B, Gemma 4 E4B (4-bit MLX) | Compared as answer writers | model IDs in [compare_models.py](src/evaluation/compare_models.py) |
 
-See each model card for its license and usage terms. The team did not pretrain these models.
+Our own trained models: the answer/abstain gate ([models/answerability.joblib](models/answerability.joblib)) and
+the LoRA adapters in [models/lora_runs](models/lora_runs).
 
 ## Libraries
 
-- **Retrieval and preprocessing:** PyMuPDF extracts PDF text. Sentence Transformers supplies the embedding and reranking interfaces. NumPy supports similarity and ranking calculations. `rank-bm25` provides lexical scoring.
-- **Answerability and evaluation:** scikit-learn supplies the answerability classifiers and metrics. Joblib persists the fitted gate. Matplotlib generates the evaluation and training plots.
-- **Local inference and training:** Apple MLX and MLX-LM load the quantized model and adapters and run generation. Hugging Face Hub supplies pretrained checkpoints.
-- **Cluster training:** PyTorch runs CUDA training. Hugging Face Transformers handles the model and tokenizer. PEFT inserts and saves the LoRA adapters.
+| Purpose | Libraries |
+|---|---|
+| PDF and slide text extraction | PyMuPDF |
+| Search | Sentence Transformers (embeddings, reranker), rank-bm25 (keyword search), NumPy |
+| Answer/abstain gate and metrics | scikit-learn, joblib |
+| Running the model on a Mac | Apple MLX, MLX-LM |
+| LoRA training on the GPU cluster | PyTorch, Hugging Face Transformers, PEFT, Accelerate, safetensors |
+| Model downloads | Hugging Face Hub |
+| Charts | Matplotlib |
 
-See [local dependencies](requirements.txt) and [cluster dependencies](src/training/cluster/requirements.txt) for the environment definitions.
+Exact versions: [requirements.txt](requirements.txt) (Mac) and
+[src/training/cluster/requirements.txt](src/training/cluster/requirements.txt) (cluster).
 
-## Materials and datasets
+## Data
 
-- The course materials are Duke ECE 110 Lab 0–3 handouts and a Lab 3 slide deck. The [source manifest](data/course_materials/manifest.csv) lists the files and their lab scope. The course materials retain their original ownership.
-- The team curated the [training seed examples](data/train/seed_examples.jsonl) and the evaluation questions in [data/validation](data/validation), [data/test](data/test) and [data/extra_testing_material](data/extra_testing_material). The [writer data builder](src/training/build_sft_data.py) assembles the training inputs and separates training and validation. The [writer data statistics](data/train/writer/stats.json) document filtering and synthetic hard negatives.
+| Data | Origin |
+|---|---|
+| Lab 0–3 manuals and the Lab 3 slides | Duke ECE 110 course materials, listed in [manifest.csv](data/course_materials/manifest.csv). They remain the property of their authors and are used only for this course project. |
+| Training seed examples ([data/train](data/train)) | Curated and checked by us against the manuals; the LoRA training data is built from them by [build_sft_data.py](src/training/build_sft_data.py), which also adds synthetic "not covered" examples ([stats](data/train/writer/stats.json)) |
+| Validation questions and conversations ([data/validation](data/validation)) | Curated by us |
+| Held-out test questions ([data/test](data/test)) | Handwritten by us; converted to JSON with AI help (below) |
+| Extra question sets ([data/extra_testing_material](data/extra_testing_material)) | Drafted with ChatGPT, then checked by us against the manuals |
 
-## AI-assisted development
+## AI assistance
 
-We used ChatGPT in Codex for implementation assistance, test-case drafting, debugging, experiment analysis, and editing the project documentation. The team chose the final system design, reviewed assistant replies against lab materials, and made the model-selection decision using the saved evaluations.
+We used two AI coding assistants: **ChatGPT (Codex)**, used by Amrita, and **Claude (Claude Code, Anthropic)**, used
+by Emma. Both wrote code and text that we reviewed, ran and changed. We made the design decisions, ran every
+experiment and training job, checked replies against the lab manuals, and chose the final system from the saved
+results. All reported numbers come from the saved result files linked in the README.
 
-| Area | AI-assisted work | What the team checked or changed |
+| Area | What the AI assistant did | What we did |
 |---|---|---|
-| RAG and answerability | Helped edit the gate and clarification routing, add a manual-evidence check, and diagnose incorrect refusals. Relevant code is in [assistant.py](src/rag/assistant.py). | Compared before-and-after runs and inspected individual replies for incorrect refusals or guesses. |
-| Evaluation | Drafted fresh lab questions and a blind hint-review procedure. Helped revise grading checks after identifying wording-sensitive scores. | Checked question overlap, reviewed examples against the manuals, and compared runs under the same grader. |
-| Local LoRA experiments | Helped write the Mac sweep and debug Metal memory failures. Proposed training the final-layer adapters with reply-only loss and a frozen prefix. | Amrita ran the jobs and checked validation results. The cluster runs were executed by the project partner. The [cluster logs and results](results/6_lora_writer) document the final comparison. |
-| Repository and documentation | Helped reorganize the repository, draft setup instructions, and summarize saved evaluation outputs. | The reported scores are taken from the saved CSVs linked in the README. |
+| Answer/abstain gate, clarification and evidence checks ([assistant.py](src/rag/assistant.py), [evidence_checks.py](src/rag/evidence_checks.py)) | ChatGPT helped edit the gate and clarification routing, add the manual-evidence check, and diagnose wrong refusals | Compared runs before and after each change and read the individual replies |
+| Evaluation questions and grading | ChatGPT drafted the extra question sets and a blind hint-review procedure, and helped revise grading checks that were sensitive to wording | Checked the questions against the manuals and for overlap with training data; compared runs under the same grader |
+| Local (Mac) Socratic LoRA experiments ([legacy-lora](src/experiments/legacy-lora)) | ChatGPT helped write the Mac sweep and debug Metal memory errors | Ran the sweep and reviewed the validation results |
+| GPU-cluster LoRA training ([train_lora_cluster.py](src/training/train_lora_cluster.py), [import_cluster_runs.py](src/training/import_cluster_runs.py), [run_sft.py](src/training/run_sft.py), [build_sft_data.py](src/training/build_sft_data.py), [chat_format.py](src/rag/chat_format.py)) | Claude helped find the cause of the first sweep's failure (training and inference used different chat templates), wrote the shared prompt format, the token-level training data, the cluster training script with generated-answer checks, the import checks, and the safeguard that keeps an adapter worse than the base model out of the assistant | Ran both sweeps on the cluster, read the logs and sample answers, chose the settings (16/24/32 layers) and decided to keep the base model |
+| Data split and test set | Claude converted our handwritten test questions to JSON and helped plan the train / validation / test split | Wrote the questions and chose the split |
+| Repository and documentation | ChatGPT and Claude helped reorganize the folders and draft the README, SETUP, this file and the results/data/models READMEs | Reviewed and edited the text and checked every number against the saved results |
 
-The [LoRA paper](https://arxiv.org/abs/2106.09685) and the [retrieval-augmented generation paper](https://arxiv.org/abs/2005.11401) describe the underlying techniques used in the project.
+## References
+
+- Hu et al., [LoRA: Low-Rank Adaptation of Large Language Models](https://arxiv.org/abs/2106.09685), 2021.
+- Lewis et al., [Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks](https://arxiv.org/abs/2005.11401), 2020.
