@@ -4,45 +4,51 @@
     "train": 0,
     "valid": 0
   },
-  "seeds_used": 200,
+  "seeds_used": 194,
   "seeds_left_out_other_steps": 73,
   "seeds_dropped_near_evaluation": {
+    "V1_002": "handwritten_questions.jsonl:H053",
+    "V1_017": "handwritten_questions.jsonl:H053",
+    "V1_033": "handwritten_questions.jsonl:H054",
     "V1_045": "edge_case_questions.jsonl:E02",
-    "N_038": "tutor_test_questions.jsonl:T007",
+    "N_023": "handwritten_questions.jsonl:H045",
+    "N_036": "handwritten_questions.jsonl:H023",
+    "N_038": "lora_sweep_questions.jsonl:T007",
+    "N_065": "handwritten_questions.jsonl:H036",
     "N_088": "general_lab_manual_questions.jsonl:G18",
-    "N_103": "tutor_test_questions.jsonl:T011",
-    "N_105": "tutor_test_questions.jsonl:T018"
+    "N_103": "handwritten_questions.jsonl:H009",
+    "N_105": "handwritten_questions.jsonl:H001"
   },
   "evidence_swapped_in": 18,
-  "hard_negatives": 60,
-  "hard_negatives_skipped_no_clean_passages": 0,
+  "hard_negatives": 58,
+  "hard_negatives_skipped_no_clean_passages": 2,
   "train": {
-    "not_in_manual": 74,
-    "answer": 148
+    "answer": 145,
+    "not_in_manual": 69
   },
   "valid": {
-    "not_in_manual": 12,
-    "answer": 26
+    "not_in_manual": 13,
+    "answer": 25
   },
   "multi_turn": 26,
   "by_lab": {
-    "0": 49,
-    "1": 64,
+    "0": 46,
+    "1": 61,
     "2": 52,
     "3": 35
   },
-  "longest_example_tokens_about": 2998,
-  "longest_example_tokens": 3014,
+  "longest_example_tokens_about": 2978,
+  "longest_example_tokens": 2997,
   "longest_reply_tokens": 75,
   "turn_kinds": {
     "train": {
-      "single question": 201,
-      "follow-up": 18,
+      "single question": 191,
+      "follow-up": 20,
       "clarification": 3
     },
     "valid": {
-      "single question": 33,
-      "follow-up": 4,
+      "single question": 35,
+      "follow-up": 2,
       "clarification": 1
     }
   }

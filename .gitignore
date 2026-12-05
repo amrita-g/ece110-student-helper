@@ -259,3 +259,18 @@ __pycache__/
 
 !results/**/*.log
 !models/lora_runs/**/*.safetensors
+
+# LoRA adapters over GitHub's 100 MB file limit (kept locally; see models/README.md)
+models/lora_runs/gpu3_lr5e-05_r16_l32_adam/adapters.safetensors
+models/lora_runs/gpu3_lr5e-05_r32_l32_adam/adapters.safetensors
+models/lora_runs/gpu3_lr5e-05_r64_l32_adam/adapters.safetensors
+
+# Raw cluster copies (already imported into models/lora_runs) and the sweep's generated scale copies
+models/lora_runs_cluster*/
+models/lora_scale_sweep/
+cluster*_results/
+results/mlx_worker.log
+
+# Upload zips and personal documents
+*.zip
+self_assessment_template.docx.pdf

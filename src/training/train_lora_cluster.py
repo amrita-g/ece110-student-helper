@@ -9,12 +9,18 @@ Before training it checks:
   - the data has token ids and matches the Mac's tokenizer (data/train/writer/tokenizer_check.json);
   - the prompt ends with the closed think block, so the reply starts right after it.
 For every run it also WRITES ANSWERS: greedy replies to a few validation examples, from the untrained model and
-from the best checkpoint, with the same 300-token limit as the assistant. They are scored on finishing (stops
+from the best checkpoint, with the same 512-token limit as the assistant. They are scored on finishing (stops
 by itself), no thinking out loud, NOT_IN_MANUAL when expected (and only then), and a [n] citation in answers.
 A run whose answers fail these checks is flagged in the log and in summary.csv, whatever its validation loss.
 
 Default search: learning rate 5e-5, rank 8, Adam (the best setting of the first search), on the last 16, 24 and
-32 layers (Qwen3.5-4B has 32, so 32 = all of them). Other settings: --layers, --lr, --rank.
+32 layers (Qwen3.5-4B has 32, so 32 = all of them). Other settings: --layers, --lr, --rank (one run per
+layers x rank pair), and --results / --runs for the output folders.
+
+Rank sweep (all 32 layers; rank 8 is the round-2 run, so it isn't retrained). lora_alpha = 20 x rank keeps the
+adapter's scale at 20 for every rank, so only the rank (how closely LoRA approximates a full update) changes:
+    python -u src/training/train_lora_cluster.py --layers 32 --rank 4 16 32 64 \
+        --results results/lora_writer_cluster3 --runs models/lora_runs_cluster3
 
 Files the cluster needs (same folder layout as the repository root):
     data/train/writer/train.jsonl, valid.jsonl, tokenizer_check.json
@@ -58,7 +64,7 @@ SCALE = 20.0         # LoRA scale (MLX): PEFT's alpha = SCALE x rank
 DROPOUT = 0.05
 MAX_LENGTH = 8192    # tokens; no example is this long
 SEED = 0
-REPLY_TOKENS = 300   # the assistant's limit for the writer's reply (mlx_worker.py)
+REPLY_TOKENS = 512   # the assistant's limit for the writer's reply (mlx_worker.py)
 ANSWER_CHECKS = 12   # validation examples answered per run: 8 with an answer, 4 NOT_IN_MANUAL
 NOT_IN_MANUAL = "NOT_IN_MANUAL"
 THINK_CLOSE = "</think>\n\n"
@@ -460,7 +466,9 @@ def main():
     parser.add_argument("--layers", type=int, nargs="+", default=[16, 24, 32],
                         help="last N decoder layers to adapt, one run each (Qwen3.5-4B has 32)")
     parser.add_argument("--lr", type=float, default=5e-5)
-    parser.add_argument("--rank", type=int, default=8)
+    parser.add_argument("--rank", type=int, nargs="+", default=[8], help="LoRA rank(s), one run each")
+    parser.add_argument("--results", type=Path, default=RESULTS, help="summary, curves and logs")
+    parser.add_argument("--runs", type=Path, default=RUNS_DIR, help="trained adapters")
     parser.add_argument("--optimizer", choices=["adam", "adamw"], default="adam")
     parser.add_argument("--rerun", action="store_true", help="retrain runs that already finished")
     parser.add_argument("--quick", action="store_true",
@@ -468,10 +476,11 @@ def main():
     args = parser.parse_args()
     args.iters, args.eval_every, args.patience = None, EVAL_EVERY, PATIENCE
     n_checks = ANSWER_CHECKS
+    RESULTS, RUNS_DIR = args.results, args.runs
     if args.quick:
         RESULTS, RUNS_DIR = Path("results/lora_writer_cluster2_quick"), Path("models/lora_runs_cluster2_quick")
         args.iters, args.eval_every, args.patience, n_checks = 10, 5, 99, 3
-        args.layers = args.layers[:1]
+        args.layers, args.rank = args.layers[:1], args.rank[:1]
     if not torch.cuda.is_available():
         raise SystemExit("No CUDA GPU found: run this on a GPU node (see src/training/cluster/train_writer.sbatch).")
     RESULTS.mkdir(parents=True, exist_ok=True)
@@ -500,8 +509,8 @@ def main():
         print(f"WARNING: some training replies are longer than the assistant's {REPLY_TOKENS}-token limit.")
 
     summary = {} if args.quick else load_summary()
-    for layers in args.layers:
-        s = setting(args.lr, rank=args.rank, layers=layers, optimizer=args.optimizer)
+    for layers, rank in [(layers, rank) for layers in args.layers for rank in args.rank]:
+        s = setting(args.lr, rank=rank, layers=layers, optimizer=args.optimizer)
         name = run_name(s)
         if name in summary and not args.rerun and (RUNS_DIR / name / "adapter_config.json").exists():
             print(f"{name}: already trained (best validation loss {summary[name]['best_val_loss']})")

@@ -208,6 +208,28 @@ HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_conversations as
 The first command adds `assistant_lora` to that folder's `summary.png`, next to the base model.
 The conversation command adds `assistant_lora` to the same `pass_by_role.png`, next to the base model.
 
+### 5g. Round 3: rank and scale sweeps (adapter as the only difference)
+
+Rounds 1–2 gave the LoRA writer an extra "reply NOT_IN_MANUAL" instruction and a different reply limit from the
+base model. Both now get the same prompt (`ANSWER_PROMPT`) and the same 512-token limit, so the training data was
+rebuilt (step 4) and the adapters retrained. On the cluster, after the quick check:
+
+```bash
+nohup python -u src/training/train_lora_cluster.py --layers 32 --rank 4 8 16 32 64 --results results/lora_writer_cluster3 --runs models/lora_runs_cluster3 > train3.log 2>&1 &
+```
+
+Bring `results/lora_writer_cluster3/` and `models/lora_runs_cluster3/` back into the repository, then on the Mac:
+
+```bash
+.venv-sft/bin/python src/training/import_cluster_runs.py --results results/lora_writer_cluster3 --runs models/lora_runs_cluster3 --prefix gpu3_
+```
+
+```bash
+nohup .venv/bin/python -B src/training/lora_sweeps.py all > lora_sweeps.log 2>&1 &
+```
+
+Results, including the scale-0 check: `results/7_lora_sweeps/` (see results/README.md, section 7).
+
 ---
 
 ## Every chart
@@ -223,3 +245,4 @@ The conversation command adds `assistant_lora` to the same `pass_by_role.png`, n
 | 5 | `results/6_lora_writer/curves.png` | validation loss of every setting |
 | 5 | `results/6_lora_writer/stage_b.png` | dev-set results: fine-tuned writers vs base model |
 | 5 | `results/4_assistant_iterations/general50/4_final_base_and_lora/summary.png` | final held-out comparison |
+| 5g | `results/7_lora_sweeps/sweeps.png` | rank and scale sweeps vs the base model |

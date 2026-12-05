@@ -10,7 +10,7 @@ Configurations (each answers every test question):
                            (the run-1 prompt; run 1 results are in results/1_model_selection/qwen3-1.7b_first_run/)
   assistant_no_rerank      same, plain hybrid search without the reranker -> ablation: what the reranker adds
   assistant_lora           same, answers written by the fine-tuned writer (--adapter models/lora_runs/gpu2_lr5e-05_r8_l32_adam)
-                           with TUNED_PROMPT; hints and checks stay on the base model
+                           with the same prompt as the base model; hints and checks stay on the base model
 
 Every reply is scored automatically against the question's expected behavior (same grader as the
 old tutor evaluation, so results are comparable):
@@ -49,7 +49,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rag"))
 from answerability import MODEL_FILE  # noqa: E402
 from assistant import (  # noqa: E402
-    ANSWER_PROMPT, GRADED_WORK, NOT_COVERED, STRICT_PROMPT, TUNED_PROMPT, ManualAssistant, ThresholdGate, format_passages,
+    ANSWER_PROMPT, GRADED_WORK, NOT_COVERED, STRICT_PROMPT, ManualAssistant, ThresholdGate, format_passages,
     format_problem,
 )
 from llm import Qwen  # noqa: E402
@@ -218,7 +218,7 @@ def make_assistant(name, qwen, searcher):
         "assistant_no_gate": {"answerable": lambda *a: True},
         "assistant_strict_prompt": {"prompt": STRICT_PROMPT},
         "assistant_no_rerank": {"search_mode": "hybrid"},
-        "assistant_lora": {"prompt": TUNED_PROMPT, "generate": qwen.answer},
+        "assistant_lora": {"generate": qwen.answer},   # only the writer changes: same prompt, same everything
     }[name]
     if "answerable" not in options and not MODEL_FILE.exists():
         raise SystemExit(f"{name} needs the trained classifier: python -B -m src.training.train_answerability")

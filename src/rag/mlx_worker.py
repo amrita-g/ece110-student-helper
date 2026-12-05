@@ -27,6 +27,7 @@ from chat_format import encode, writer_prompt  # noqa: E402
 DEFAULT_MODEL = "Qwen/Qwen3-1.7B-MLX-4bit"
 MODEL = os.environ.get("QWEN_MODEL") or DEFAULT_MODEL   # e.g. QWEN_MODEL=Qwen/Qwen3-4B-MLX-4bit
 SEED = 0   # reset before every request, so the same prompt gives the same reply
+REPLY_TOKENS = 512   # an answer's limit: the same for the base model and the adapter
 
 
 def main():
@@ -49,7 +50,7 @@ def main():
             classify = request.get("classify", False)
             plan = request.get("plan", False)
             use_base = classify or request.get("base", False)
-            base_draft = use_base and not classify
+            answer_request = not classify   # base model or adapter: the same limit and the same unfinished rule
             model, tokenizer = base if use_base else tuned
             # The same prompt tokens for the base model and the adapter, and the same ones the training data
             # stores (chat_format.training_ids): thinking off, think block closed.
@@ -57,13 +58,13 @@ def main():
             mx.random.seed(SEED)
             parts = list(stream_generate(
                 model, tokenizer, prompt=prompt,
-                max_tokens=128 if plan else (48 if classify else (512 if base_draft else 300)),
+                max_tokens=128 if plan else (48 if classify else REPLY_TOKENS),
                 sampler=make_sampler(temp=0 if classify else 0.3),
             ))
             answer = "".join(part.text for part in parts).strip()
-            if base_draft and (not parts or parts[-1].finish_reason != "stop"):
+            if answer_request and (not parts or parts[-1].finish_reason != "stop"):
                 answer = ""   # Retry or defer through the tutor's normal evidence check.
-            if not answer and not base_draft:
+            if not answer and not answer_request:
                 raise RuntimeError("The model returned an empty reply.")
             send({"answer": answer})
         except Exception as error:   # report the error and keep serving

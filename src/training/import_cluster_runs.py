@@ -8,7 +8,7 @@ layout; nothing is merged into the model, so the worker keeps the base model for
     scale: PEFT alpha / rank  ->  MLX lora_parameters.scale
 Every converted adapter is loaded into the MLX model to check that each weight has a place and the right shape.
 Then the 4-bit MLX model with the adapter writes answers to a few validation examples, from exactly the prompt
-the assistant sends (chat_format.writer_prompt), with the assistant's 300-token limit. They are scored like on the
+the assistant sends (chat_format.writer_prompt), with the assistant's 512-token limit. They are scored like on the
 cluster (finishes by itself, no thinking out loud, NOT_IN_MANUAL right, cites [n]) and saved to
 results/6_lora_writer/gpu_<run>/mac_answers.jsonl; an adapter that fails is not imported for stage B. This catches a
 conversion mistake or a 4-bit model that behaves differently from the full-precision one in a minute, not after
@@ -46,7 +46,7 @@ from chat_format import encode, writer_prompt  # noqa: E402
 CLUSTER_RESULTS = Path("results/lora_writer_cluster2")
 CLUSTER_RUNS = Path("models/lora_runs_cluster2")
 PEFT_KEY = re.compile(r"layers\.(\d+)\.(.+)\.lora_([AB])\.weight$")
-REPLY_TOKENS = 300      # the assistant's limit (mlx_worker.py)
+REPLY_TOKENS = 512      # the assistant's limit (mlx_worker.py)
 MAC_CHECKS = 6          # validation examples answered per adapter: 4 answers, 2 NOT_IN_MANUAL
 NOT_IN_MANUAL = "NOT_IN_MANUAL"
 

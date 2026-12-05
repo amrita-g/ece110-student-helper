@@ -76,8 +76,15 @@ Conversation memory (11 multi-turn conversations):
 HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_conversations --out-dir results/my_conversation_run
 ```
 
-The best LoRA adapter is included in `models/lora_runs/`; add `assistant_lora --adapter
-models/lora_runs/gpu2_lr5e-05_r8_l32_adam` in place of `assistant` to evaluate it.
+To evaluate a LoRA writer, put `assistant_lora --adapter models/lora_runs/gpu3_lr5e-05_r8_l32_adam` (rank 8,
+the lowest validation loss) in place of `assistant`. The rank and scale sweeps rerun with:
+
+```bash
+.venv/bin/python -B src/training/lora_sweeps.py all
+```
+
+They need all five `gpu3_*` adapters; the rank 16, 32 and 64 files are over GitHub's 100 MB limit and are not in
+the repository. Their results are saved in [results/7_lora_sweeps](results/7_lora_sweeps).
 
 ## 5. Rebuild the data and models (optional)
 

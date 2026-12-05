@@ -8,7 +8,7 @@ So only two kinds of seed examples become training data:
 (hint_only, ask_clarification and decline_out_of_scope seeds are other steps' jobs, so they are left out.)
 
 For every example the writer's input is built exactly as at run time: the same search (hybrid + rerank, top 5,
-short section tails added), the same TUNED_PROMPT and the same message layout (assistant.writer_messages),
+short section tails added), the same ANSWER_PROMPT as the base model and the same message layout (assistant.writer_messages),
 including the conversation for follow-ups and clarifications. If search misses an evidence chunk, it replaces
 the lowest-ranked other passage, so the reply's citations are true.
 
@@ -44,7 +44,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rag"))
 from assistant import (  # noqa: E402
-    FORMAT_FILE, NOT_IN_MANUAL, TOP_K, TUNED_PROMPT, SEARCH_MODE, ManualAssistant, writer_format, writer_messages,
+    ANSWER_PROMPT, FORMAT_FILE, NOT_IN_MANUAL, TOP_K, SEARCH_MODE, ManualAssistant, writer_format, writer_messages,
 )
 from chat_format import WRITER_MODEL, tokenizer_check, training_ids  # noqa: E402
 from search import Searcher  # noqa: E402
@@ -180,7 +180,7 @@ class Builder:
     def example(self, seed, passages, reply):
         passages = self.assistant.with_continuations(passages)
         turns = turns_of(seed)
-        messages = writer_messages(TUNED_PROMPT, seed["lab"], seed["question"], passages, turns,
+        messages = writer_messages(ANSWER_PROMPT, seed["lab"], seed["question"], passages, turns,
                                    clarifying=seed.get("turn") == "clarification")
         # The token ids the writer sees at answer time (chat_format.writer_prompt) and the reply's ids: the cluster
         # trains on exactly these, so training and answering can't disagree on the prompt.

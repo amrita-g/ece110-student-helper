@@ -84,10 +84,49 @@ in the report.
 | 1. 7-setting sweep on a GPU (`gpu_*`: learning rate, rank, layers, Adam vs AdamW) | best validation loss 0.797, but the adapters started every reply with "Thinking Process…": training and answering used different prompts | 0.286 |
 | 2. Prompt fixed; layer sweep 16 / 24 / 32 (`gpu2_*`) | 16 layers abstained on almost everything; 24 and 32 worked; answers shorter and more cautious | 0.524 (24) / **0.595** (32) |
 | Held-out check (general50) | `../4_assistant_iterations/general50/4_final_base_and_lora/` | base 0.94, LoRA 0.92 |
+| 3. Same prompt and reply limit as the base model; rank 4 / 8 / 16 / 32 / 64 (`gpu3_*`) | Training logs and cluster answer checks for the adapters evaluated in section 7. Rank 64 failed the answer check (mostly replied NOT_IN_MANUAL) | see section 7 |
 
-Conclusion: with 222 training examples, LoRA made answers shorter and more cautious but less complete; the base
-model + trained gate stays the shipped system. `summary.csv` (every run), `curves.png` (validation curves),
-`stage_b.png` (dev results vs base), `<run>/curve.png` and `<run>/answers.jsonl` (sample answers before/after).
+Conclusion: with about 200 training examples, LoRA made answers shorter and more cautious but less complete; the
+base model + trained gate stays the shipped system. `summary.csv` (every run), `curves.png` (validation curves),
+`stage_b.png` (dev results vs base, rounds 1–2), `<run>/curve.png` and `<run>/answers.jsonl` (sample answers
+before/after).
+
+## 7. Which LoRA rank and strength? — `7_lora_sweeps/`
+
+Made by `src/training/lora_sweeps.py` on the 100-question sweep set (`data/validation/lora_sweep_questions.jsonl`),
+with new adapters trained after base and LoRA were given the same prompt and reply limit, so **the adapter is the
+only difference** (rounds 1 and 2 above gave the LoRA an extra "reply NOT_IN_MANUAL" sentence and a 300-token
+limit). **Rank sweep:** ranks 4, 8, 16, 32 and 64 (all 32 layers, scale 20). **Scale sweep:** the rank-8 adapter at
+scale 0, 2.5, 5, 10, 15 and 20. Scale 0 must reproduce the base model reply for reply (`scale0_check.txt`).
+`summary.csv` and `sweeps.png` collect everything; each run's replies are in `base/`, `rank/rank_<r>/` and
+`scale/scale_<s>/` (rank 8 is `scale/scale_20/`).
+
+| Setting | Pass (100) | Correct answers (58) | "Not covered" right (17) | Val loss |
+|---|---|---|---|---|
+| Base model | **0.87** | **51** | 16 | |
+| Rank 4 | 0.80 | 43 | 17 | 0.738 |
+| Rank 8 | 0.82 | 45 | 17 | **0.704** |
+| Rank 16 | 0.78 | 41 | 17 | 0.746 |
+| Rank 32 | 0.75 | 38 | 17 | 0.767 |
+| Rank 64 | 0.48 | 12 | 17 | 0.941 |
+| Rank 8, scale 0 | 0.87 | 51 | 16 | |
+| Rank 8, scale 2.5 | 0.82 | 48 | 14 | |
+| Rank 8, scale 5 | 0.84 | 48 | 16 | |
+| Rank 8, scale 10 | 0.85 | 49 | 16 | |
+| Rank 8, scale 15 | 0.83 | 46 | 17 | |
+| Rank 8, scale 20 | 0.82 | 45 | 17 | |
+
+- **Check passed:** scale 0 gave 100/100 replies identical to the base model, so the adapter is the only difference.
+- **No setting beat the base model.** Lower validation loss did not mean better answers: rank 8 had the lowest
+  loss but still lost 7 questions to the base model and gained 2.
+- **Rank:** more rank, worse answers; rank 64 deferred to the TA on 60% of questions.
+- **Scale:** turning the rank-8 adapter down moves it back toward the base model (scale 10: 3 lost, 1 gained)
+  without passing it. A difference of 1–3 questions is within run-to-run noise (one run per setting, sampling
+  temperature 0.3).
+- **What the adapter changes:** 43 questions get the same reply in every run (hints, clarifications, off-topic
+  declines and gate refusals never reach the writer). On the rest, adapters answer more cautiously: they catch
+  every "not covered" question but defer or leave out details on answerable ones. A few "lost" answers may be
+  grader misses (e.g. T024 at scale 10 lists the resistor values but was graded as missing them).
 
 ## Removed: now in `_to_delete/to_delete_results/`
 

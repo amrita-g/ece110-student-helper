@@ -1,0 +1,91 @@
+
+=== lr5e-05_r16_l32_adam: 32.46M trainable parameters, 642 iterations at most on NVIDIA RTX A5000 ===
+Answers before training: {'finished': 1.0, 'no_thinking': 1.0, 'abstain_right': 0.667, 'cited': 1.0}
+iter     0  val 1.946
+iter     5  train 3.412  lr 5.09e-06  memory 16.8 GB
+iter    10  train 2.284  lr 1.01e-05  memory 16.8 GB
+iter    15  train 1.556  lr 1.51e-05  memory 17.1 GB
+iter    20  train 1.319  lr 2.51e-05  memory 17.1 GB
+iter    25  train 0.812  lr 3.00e-05  memory 17.1 GB
+iter    25  val 1.230  (best so far: saved)
+iter    30  train 0.758  lr 3.50e-05  memory 17.1 GB
+iter    35  train 1.209  lr 4.00e-05  memory 17.1 GB
+iter    40  train 0.766  lr 5.00e-05  memory 17.1 GB
+iter    45  train 1.024  lr 5.00e-05  memory 17.1 GB
+iter    50  train 1.061  lr 5.00e-05  memory 17.1 GB
+iter    50  val 0.930  (best so far: saved)
+iter    55  train 0.740  lr 5.00e-05  memory 17.1 GB
+iter    60  train 0.535  lr 4.99e-05  memory 17.1 GB
+iter    65  train 0.666  lr 4.98e-05  memory 17.1 GB
+iter    70  train 0.505  lr 4.98e-05  memory 17.1 GB
+iter    75  train 0.304  lr 4.97e-05  memory 17.1 GB
+iter    75  val 0.899  (best so far: saved)
+iter    80  train 0.134  lr 4.95e-05  memory 17.1 GB
+iter    85  train 0.477  lr 4.94e-05  memory 17.1 GB
+iter    90  train 0.670  lr 4.93e-05  memory 17.1 GB
+iter    95  train 0.520  lr 4.92e-05  memory 17.1 GB
+iter   100  train 0.544  lr 4.89e-05  memory 17.1 GB
+iter   100  val 0.884  (best so far: saved)
+iter   105  train 0.652  lr 4.87e-05  memory 17.1 GB
+iter   110  train 0.456  lr 4.86e-05  memory 17.1 GB
+iter   115  train 0.432  lr 4.84e-05  memory 17.1 GB
+iter   120  train 0.319  lr 4.81e-05  memory 17.1 GB
+iter   125  train 0.594  lr 4.79e-05  memory 17.1 GB
+iter   125  val 0.798  (best so far: saved)
+iter   130  train 0.517  lr 4.77e-05  memory 17.1 GB
+iter   135  train 0.765  lr 4.74e-05  memory 17.1 GB
+iter   140  train 0.558  lr 4.70e-05  memory 17.1 GB
+iter   145  train 0.542  lr 4.67e-05  memory 17.1 GB
+iter   150  train 0.471  lr 4.65e-05  memory 17.1 GB
+iter   150  val 0.766  (best so far: saved)
+iter   155  train 0.553  lr 4.62e-05  memory 17.1 GB
+iter   160  train 0.339  lr 4.57e-05  memory 17.1 GB
+iter   165  train 1.120  lr 4.54e-05  memory 17.1 GB
+iter   170  train 0.886  lr 4.51e-05  memory 17.1 GB
+iter   175  train 0.549  lr 4.48e-05  memory 17.1 GB
+iter   175  val 0.797  (1 without improvement)
+iter   180  train 0.442  lr 4.42e-05  memory 17.1 GB
+iter   185  train 0.596  lr 4.39e-05  memory 17.1 GB
+iter   190  train 0.783  lr 4.36e-05  memory 17.1 GB
+iter   195  train 0.246  lr 4.32e-05  memory 17.1 GB
+iter   200  train 0.635  lr 4.26e-05  memory 17.1 GB
+iter   200  val 0.770  (2 without improvement)
+iter   205  train 0.924  lr 4.22e-05  memory 17.1 GB
+iter   210  train 0.179  lr 4.18e-05  memory 17.1 GB
+iter   215  train 1.089  lr 4.15e-05  memory 17.1 GB
+iter   220  train 0.144  lr 4.07e-05  memory 17.1 GB
+iter   225  train 0.151  lr 4.03e-05  memory 17.1 GB
+iter   225  val 0.768  (3 without improvement)
+iter   230  train 0.203  lr 4.00e-05  memory 17.1 GB
+iter   235  train 0.325  lr 3.96e-05  memory 17.1 GB
+iter   240  train 0.348  lr 3.87e-05  memory 17.1 GB
+iter   245  train 0.196  lr 3.83e-05  memory 17.1 GB
+iter   250  train 0.127  lr 3.79e-05  memory 17.1 GB
+iter   250  val 0.746  (best so far: saved)
+iter   255  train 0.243  lr 3.75e-05  memory 17.1 GB
+iter   260  train 0.086  lr 3.67e-05  memory 17.1 GB
+iter   265  train 0.074  lr 3.62e-05  memory 17.1 GB
+iter   270  train 0.318  lr 3.58e-05  memory 17.1 GB
+iter   275  train 0.133  lr 3.53e-05  memory 17.1 GB
+iter   275  val 0.749  (1 without improvement)
+iter   280  train 0.325  lr 3.45e-05  memory 17.1 GB
+iter   285  train 0.098  lr 3.40e-05  memory 17.1 GB
+iter   290  train 0.173  lr 3.36e-05  memory 17.1 GB
+iter   295  train 0.227  lr 3.31e-05  memory 17.1 GB
+iter   300  train 0.194  lr 3.22e-05  memory 17.1 GB
+iter   300  val 0.762  (2 without improvement)
+iter   305  train 0.283  lr 3.17e-05  memory 17.1 GB
+iter   310  train 0.204  lr 3.13e-05  memory 17.1 GB
+iter   315  train 0.229  lr 3.08e-05  memory 17.1 GB
+iter   320  train 0.070  lr 2.99e-05  memory 17.1 GB
+iter   325  train 0.207  lr 2.94e-05  memory 17.1 GB
+iter   325  val 0.779  (3 without improvement)
+iter   330  train 0.317  lr 2.89e-05  memory 17.1 GB
+iter   335  train 0.283  lr 2.84e-05  memory 17.1 GB
+iter   340  train 0.084  lr 2.75e-05  memory 17.1 GB
+iter   345  train 0.350  lr 2.70e-05  memory 17.1 GB
+iter   350  train 0.247  lr 2.66e-05  memory 17.1 GB
+iter   350  val 0.769  (4 without improvement)
+Early stopping: no improvement in 4 evaluations.
+Answers after training:  {'finished': 1.0, 'no_thinking': 1.0, 'abstain_right': 0.833, 'cited': 0.75}
+Example reply: 'No. Type the pinMode lines yourself at the start of your sketch. [1]'

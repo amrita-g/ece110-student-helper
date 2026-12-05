@@ -1,0 +1,13 @@
+sweep,setting,value,best_val_loss,pass_rate,answer_correct,says_ask_ta,useful_hint_rate,asks_clarification,declines_off_topic,fallback_rate,mean_seconds
+base,base model (no adapter),,,0.87,0.879,0.941,0.615,1,1,0.2,9.81
+rank,rank 4,4,0.7377,0.8,0.741,1,0.615,1,1,0.23,11.12
+rank,rank 8,8,0.7036,0.82,0.776,1,0.615,1,1,0.24,16.57
+rank,rank 16,16,0.7464,0.78,0.707,1,0.615,1,1,0.26,10.7
+rank,rank 32,32,0.7666,0.75,0.655,1,0.615,1,1,0.24,11.42
+rank,rank 64,64,,0.48,0.207,1,0.538,1,1,0.6,11.03
+scale,scale 0,0,,0.87,0.879,0.941,0.615,1,1,0.2,11.49
+scale,scale 2.5,2.5,,0.82,0.828,0.824,0.615,1,1,0.19,11.32
+scale,scale 5,5,,0.84,0.828,0.941,0.615,1,1,0.21,11.58
+scale,scale 10,10,,0.85,0.845,0.941,0.615,1,1,0.22,11.67
+scale,scale 15,15,,0.83,0.793,1,0.615,1,1,0.23,11.79
+scale,scale 20,20,,0.82,0.776,1,0.615,1,1,0.24,16.57

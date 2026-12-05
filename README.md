@@ -12,8 +12,8 @@ logistic-regression gate decides whether the manual actually answers the questio
 (4-bit, MLX) writes a short answer that cites the passages; if not, the assistant says the manual doesn't cover it
 and points the student to a TA. Guardrails decline off-topic questions, ask a clarifying question when a question
 is vague, and turn requests for graded answers into hints. The assistant remembers the last few turns, so
-follow-up questions work. We also fine-tuned the writer with LoRA on a GPU cluster; it did not beat the base
-model, so the assistant ships with the base model.
+follow-up questions work. We also fine-tuned the writer with LoRA on a GPU cluster and swept its rank and strength;
+no setting beat the base model, so the assistant ships with the base model.
 
 ## Quick Start
 
@@ -63,14 +63,21 @@ experiment, with the files behind each number, is in [results/README.md](results
 | Retrieval (30 questions) | hybrid search vs + cross-encoder reranker | Hit@1 **0.83 → 0.97** (search time 7 ms → 0.9 s) |
 | Answer/abstain gate (held-out split) | fixed threshold → re-tuned threshold → logistic regression | balanced accuracy 0.65 → 0.82 → **0.85** (AUC 0.94) |
 | Assistant iterations (dev42 / general50) | clarification questions, grader fix, fixes from error analysis | dev42 0.786; general50 0.66 → 0.74 → **0.94** |
-| LoRA writer (dev42) | 7-run sweep (learning rate, rank, layers, Adam vs AdamW), then a 16/24/32-layer sweep after fixing a prompt mismatch | 0.29 → **0.60** (32 layers) vs base 0.79 |
+| LoRA writer, first rounds (dev42) | 7-run sweep (learning rate, rank, layers, Adam vs AdamW), then a 16/24/32-layer sweep after fixing a chat-template mismatch | 0.29 → 0.60 (32 layers) vs base 0.79 |
+| LoRA rank and scale sweeps (100 questions) | Same prompt and reply limit as the base model, so the adapter is the only difference: rank 4–64 at scale 20, then the rank-8 adapter at scale 0–20 | best rank (8) **0.82**, best scale (10) **0.85**, vs base **0.87** |
 
-![LoRA writers vs the base model on the 42 validation questions](results/6_lora_writer/stage_b.png)
+![LoRA rank and scale sweeps vs the base model on the 100-question sweep set](results/7_lora_sweeps/sweeps.png)
 
 **What didn't work, and why.** The first LoRA sweep scored 0.29 because training and inference used different
-chat templates, so every reply began with "Thinking Process…". After the fix, the best adapter answered more
-cautiously and less completely than the base model (50% vs 83% correct direct answers) with only 222 training
-examples. On the conversation set, the main errors are new-topic and mid-chat off-topic turns, where the
+chat templates, so every reply began with "Thinking Process…". The next round still differed from the base model
+in more than the adapter (an extra "reply NOT_IN_MANUAL" instruction and a different reply limit), so we gave
+both the same prompt and limit, retrained, and swept rank and scale. Scale 0 reproduced the base model reply for
+reply (100/100), confirming the adapter was the only difference. No setting beat the base model: every adapter
+said "the manual doesn't cover it" correctly on all 17 such questions, but answered fewer of the 58 answerable
+questions correctly (45 at rank 8 vs 51 for the base). Higher rank made this worse (rank 64: 12/58), and turning the
+adapter down moved results back toward the base model without passing it. With about 200 training examples, a
+third of them "not in manual", LoRA mostly taught the writer to be cautious. On the conversation set, the main
+errors are new-topic and mid-chat off-topic turns, where the
 assistant carried the previous topic over ([chart](results/5_conversation_memory/pass_by_role.png)). Scores come
 from an automatic grader, which we checked by reading replies; short correct answers can still be marked wrong.
 
@@ -79,7 +86,8 @@ from an automatic grader, which we checked by reading replies; short correct ans
 We designed the system together and reviewed each other's work throughout; the split below shows who led each part.
 
 - **Emma:** Ran the GPU-cluster LoRA training and wrote the cluster training, import and checking scripts.
-  Diagnosed the prompt mismatch behind the first sweep's failure and reran the layer sweep. Wrote the handwritten
+  Diagnosed the prompt mismatch behind the first sweep's failure, reran the layer sweep, and ran the LoRA rank and
+  scale sweeps with their scale-0 check and 100-question sweep set. Wrote the handwritten
   test questions and set up the train / validation / test split. Organized the data, results and models folders
   and wrote the documentation.
 - **Amrita:** Built and evaluated the assistant's answer/abstain and clarification behavior and the manual-evidence
