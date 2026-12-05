@@ -50,7 +50,7 @@ experiment, with the files behind each number, is in [results/README.md](results
 | Evaluation | Result |
 |---|---|
 | Validation, 42 questions (`dev42`) | **33/42 (78.6%)** pass; 83.3% of direct answers correct |
-| Extra AI-written set, 50 questions (`general50`) | **47/50 (94%)** |
+| Diagnostic test set, 50 questions (`general50`) | **47/50 (94%)** |
 | Conversation memory, 11 conversations / 23 turns | **18/23 turns (78%)** pass both the answer and the memory check |
 | Held-out test, 65 handwritten questions | not run yet: it is run once, on the final system |
 
@@ -83,16 +83,26 @@ from an automatic grader, which we checked by reading replies; short correct ans
 
 ## Individual Contributions
 
-We designed the system together and reviewed each other's work throughout; the split below shows who led each part.
+We designed the system collaboratively, reviewed each other's implementations, and made final architectural decisions based on experimental results. The following describes the areas in which each team member took primary responsibility.
 
-- **Emma:** Ran the GPU-cluster LoRA training and wrote the cluster training, import and checking scripts.
-  Diagnosed the prompt mismatch behind the first sweep's failure, reran the layer sweep, and ran the LoRA rank and
-  scale sweeps with their scale-0 check and 100-question sweep set. Wrote the handwritten
-  test questions and set up the train / validation / test split. Organized the data, results and models folders
-  and wrote the documentation.
-- **Amrita:** Built and evaluated the assistant's answer/abstain and clarification behavior and the manual-evidence
-  check. Wrote the extra AI-assisted question sets, the hint review and the grader fixes. Ran the local
-  Socratic-tutor LoRA experiments ([src/experiments/legacy-lora](src/experiments/legacy-lora)) and reorganized the
-  repository.
-- **Together:** retrieval and chunking experiments, writer model selection, the ablation, the seed training
-  examples, the conversation tests, and the final comparison and analysis.
+### Pegi
+
+- Developed the GPU-cluster LoRA training, checkpoint import, and validation infrastructure.
+- Diagnosed training–inference chat-template inconsistencies and conducted hyperparameter sweeps across learning rates, optimizers, layer counts, LoRA ranks, and adapter scales.
+- Established controlled comparisons between the base and fine-tuned models, including the scale-0 equivalence check.
+- Contributed to the trained answerability gate, cross-encoder reranking, and writer model comparisons.
+- Developed handwritten evaluation questions and established the train, validation, and test splits.
+- Organized experimental artifacts and contributed to technical documentation and final model selection.
+
+### Amrita
+
+- Developed and iteratively refined response routing, answer/abstain behavior, clarification handling, and manual-evidence verification.
+- Experimented with answerability thresholds, query planning, conversation context, response verification, and general-knowledge routing to improve assistant reliability.
+- Developed additional evaluation datasets, designed hint-review procedures, corrected evaluation-grader limitations, and conducted iterative error analysis.
+- Conducted local Socratic LoRA training and hyperparameter experiments, including comparisons between base-model responses and fine-tuned hint generation.
+- Contributed to page-level hybrid retrieval, comparative pipeline evaluation, and the refinement of the final assistant's behavior.
+- Reorganized the repository, preserved experimental configurations and results, and contributed to technical documentation and final system integration.
+
+### Joint Contributions
+
+System architecture, retrieval and chunking experiments, writer model selection, ablation studies, seed training examples, conversation-memory evaluation, experimental analysis, and final system selection.
