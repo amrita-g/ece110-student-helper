@@ -50,7 +50,7 @@ experiment, with the files behind each number, is in [results/README.md](results
 | Evaluation | Result |
 |---|---|
 | Validation, 42 questions (`dev42`) | **33/42 (78.6%)** pass; 83.3% of direct answers correct |
-| Extra AI-written set, 50 questions (`general50`) | **47/50 (94%)** |
+| Diagnostic test set, 50 questions (`general50`) | **47/50 (94%)** |
 | Conversation memory, 11 conversations / 23 turns | **18/23 turns (78%)** pass both the answer and the memory check |
 | Held-out test, 65 handwritten questions | not run yet: it is run once, on the final system |
 
@@ -85,7 +85,7 @@ from an automatic grader, which we checked by reading replies; short correct ans
 
 We designed the system collaboratively, reviewed each other's implementations, and made final architectural decisions based on experimental results. The following describes the areas in which each team member took primary responsibility.
 
-### Emma
+### Pegi
 
 - Developed the GPU-cluster LoRA training, checkpoint import, and validation infrastructure.
 - Diagnosed training–inference chat-template inconsistencies and conducted hyperparameter sweeps across learning rates, optimizers, layer counts, LoRA ranks, and adapter scales.
