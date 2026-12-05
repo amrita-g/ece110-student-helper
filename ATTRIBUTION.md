@@ -37,7 +37,7 @@ Exact versions: [requirements.txt](requirements.txt) (Mac) and
 | Lab 0–3 manuals and the Lab 3 slides | Duke ECE 110 course materials, listed in [manifest.csv](data/course_materials/manifest.csv). They remain the property of their authors and are used only for this course project. |
 | Training seed examples ([data/train](data/train)) | Curated and checked by us against the manuals; the LoRA training data is built from them by [build_sft_data.py](src/training/build_sft_data.py), which also adds synthetic "not covered" examples ([stats](data/train/writer/stats.json)) |
 | Validation questions and conversations ([data/validation](data/validation)) | Curated by us |
-| Held-out test questions ([data/test](data/test)) | Handwritten by us; converted to JSON with AI help (below) |
+| Held-out test questions ([data/test](data/test)) | Handwritten by us; converted to JSON with AI help (below). Reference answers drafted by Claude from the lab manuals (section noted per question) and checked by us |
 | Extra question sets ([data/extra_testing_material](data/extra_testing_material)) | Drafted with ChatGPT, then checked by us against the manuals |
 
 ## AI assistance

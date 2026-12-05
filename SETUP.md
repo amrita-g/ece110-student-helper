@@ -26,6 +26,19 @@ python3.12 -m venv .venv
 `requirements.txt` installs MLX only on Apple Silicon Macs; on other machines the remaining steps except chat and
 the full evaluations still work.
 
+On a Mac, the model runs in a separate process. It uses `.venv-sft` if that folder exists, otherwise `.venv`. To use
+the exact MLX versions all our results were made with, create `.venv-sft` as well (it needs only MLX):
+
+```bash
+python3.12 -m venv .venv-sft
+```
+
+```bash
+.venv-sft/bin/python -m pip install mlx==0.32.5 mlx-lm==0.32.2
+```
+
+The LoRA scripts that run on the Mac (`import_cluster_runs.py`, `run_sft.py`) use `.venv-sft` too.
+
 ## 2. Chat with the assistant (Mac)
 
 ```bash
