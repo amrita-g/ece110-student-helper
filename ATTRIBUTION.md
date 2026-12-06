@@ -42,9 +42,7 @@ Exact versions: [requirements.txt](requirements.txt) (Mac) and
 
 ## AI assistance
 
-We used two AI coding assistants: **ChatGPT (Codex)**, used by Amrita, and **Claude (Claude Code, Anthropic)**, used
-by Emma. Both wrote code and text that we reviewed, ran and changed. We made the design decisions, ran every
-experiment and training job, checked replies against the lab manuals, and chose the final system from the saved
+We used two AI coding assistants: **ChatGPT** and **Claude**. Both wrote code and text that we reviewed, ran and changed. We made the design decisions, ran every experiment and training job, checked replies against the lab manuals, and chose the final system from the saved
 results. All reported numbers come from the saved result files linked in the README.
 
 | Area | What the AI assistant did | What we did |
