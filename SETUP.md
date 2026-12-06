@@ -16,7 +16,7 @@ Hugging Face (about 3 GB in total); after that it works offline.
 ## 1. Install
 
 ```bash
-python3.12 -m venv .venv
+python3 -m venv .venv
 ```
 
 ```bash
@@ -30,7 +30,7 @@ On a Mac, the model runs in a separate process. It uses `.venv-sft` if that fold
 the exact MLX versions all our results were made with, create `.venv-sft` as well (it needs only MLX):
 
 ```bash
-python3.12 -m venv .venv-sft
+python3 -m venv .venv-sft
 ```
 
 ```bash
