@@ -2,8 +2,12 @@
 
 Folders are numbered in the order the decisions were made. Each one answers one question. The question sets are
 described in [data/README.md](../data/README.md): **dev42** is validation (`data/validation/tutor_test_questions.jsonl`),
-**general50** and **fresh24** are the AI-written extra testing material, and the handwritten **test** set has not been
-run yet (it is run once, on the final system).
+**general50** and **fresh24** are the AI-written extra testing material, and the handwritten **test** set was run once,
+on the final system (section 8).
+
+Summary charts (`1_model_selection/model_selection.png`, `2_retrieval/retrieval.png`, `3_answer_gate/answer_gate.png`,
+`4_assistant_iterations/iterations.png`, `8_held_out_test/failures.png`, `final_results.png`) are drawn from the saved
+CSV files by `.venv/bin/python -B -m src.evaluation.results_charts`.
 
 "Pass rate" = share of questions where the reply did what the question needed: answer correctly, give a hint
 (graded work), say the manual doesn't cover it, decline off-topic, or ask to clarify.
@@ -128,6 +132,17 @@ scale 0, 2.5, 5, 10, 15 and 20. Scale 0 must reproduce the base model reply for 
   every "not covered" question but defer or leave out details on answerable ones. A few "lost" answers may be
   grader misses (e.g. T024 at scale 10 lists the resistor values but was graded as missing them).
 
+Round 3's cluster charts: `../6_lora_writer/round3_rank_curves.png` (validation loss per rank) and
+`../6_lora_writer/round3_answer_checks.png` (the cluster's 12-example answer checks).
+
+## 8. The held-out test — `8_held_out_test/`
+
+The 65 handwritten questions, run once on the final system (base Qwen3.5-4B + reranker + trained gate). The automatic
+grader passed 46/65; reading the replies, we marked 7 more as correct (`human_pass` in `assistant.csv`), so
+**53/65 (81.5%)** pass. `summary.png` breaks it down by expected behavior, `failures.png` sorts the 12 failures: 8
+refusals of questions the manual covers (mostly short ones like "What is IDC?"), 3 answers missing key facts, and 1
+answer where it should have asked to clarify.
+
 ## Removed: now in `_to_delete/to_delete_results/`
 
 Nothing here is used. Safe to delete before submitting (keeps the repository clean).
@@ -136,4 +151,5 @@ Nothing here is used. Safe to delete before submitting (keeps the repository cle
 |---|---|
 | `old_pipeline/` | Results of the earlier "tutor" pipeline (`tutor_eval`, `router_check*`, `verifier_check*`, `block7_*`, `guardrails*`, Socratic LoRA `training`, ...). Its code is no longer in `src/`. All but `router_check*` and `guardrails*` have identical copies in `src/experiments/legacy-lora/`. |
 | `duplicates/` | `dev42_round2` = `dev42/3_final_base`, `general_set_round2` = `general50/4_final_base_and_lora` (identical replies and grades), and a timestamped copy of `dev42/1_qwen3.5_clarification`. |
+| `lora_writer_cluster3_raw/` | The round-3 cluster output as downloaded: every file is identical to `6_lora_writer/gpu3_*` (copied there by the import); its two summary charts were kept as `6_lora_writer/round3_*.png` |
 | `scratch/` | Smoke tests (`lora_writer_quick`, a 3-question targeted run, a quick test) and a runtime log. |
