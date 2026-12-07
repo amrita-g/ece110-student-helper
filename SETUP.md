@@ -10,8 +10,7 @@ Hugging Face (about 3 GB in total); after that it works offline.
   model runs with Apple MLX.
 - **Everything else** (search, the answer/abstain gate, unit tests, retrieval and gate evaluations): any machine
   with Python 3.12.
-- **LoRA training only:** a Linux machine with an NVIDIA GPU (we used a 24 GB A5000), see
-  [docs/TRAINING_STEPS.md](docs/TRAINING_STEPS.md).
+- **LoRA training only:** a Linux machine with an NVIDIA GPU (we used a 24 GB A5000).
 
 ## 1. Install
 
@@ -108,6 +107,7 @@ Everything below is already built and saved in the repository.
 | Split the lab manuals into section chunks | `.venv/bin/python src/rag/process_pdfs_sections.py` |
 | Retrain the answer/abstain gate | `HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.training.train_answerability` |
 | Build the LoRA training data | `HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.training.build_sft_data` |
-| Train LoRA on the GPU cluster and import it | [docs/TRAINING_STEPS.md](docs/TRAINING_STEPS.md) |
+| Train LoRA on the GPU cluster | `sbatch src/training/cluster/train_writer.sbatch` |
+| Import the cluster runs (Mac) | `.venv-sft/bin/python src/training/import_cluster_runs.py` |
 
 The lab manuals are listed in [data/course_materials/manifest.csv](data/course_materials/manifest.csv).

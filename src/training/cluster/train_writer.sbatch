@@ -13,6 +13,6 @@
 
 set -euo pipefail
 cd "$SLURM_SUBMIT_DIR"
-source .venv-cluster/bin/activate    # made once: see the cluster section of docs/TRAINING_STEPS.md
+source .venv-cluster/bin/activate    # made once: python3 -m venv .venv-cluster, then pip install -r src/training/cluster/requirements.txt
 nvidia-smi
 python -u src/training/train_lora_cluster.py "$@"
