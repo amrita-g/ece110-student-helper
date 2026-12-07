@@ -106,6 +106,7 @@ Results in `data/train/writer/`:
 ## Step 5 — Train on the cluster, pick the winner on the Mac
 
 ### 5a. Upload files 
+Use ondemand.cs.duke.edu to create an environment with enough memory and GPU compute to run the LoRA training. Upload all the files needed for training. 
 
 ### 5b. Set up once, on the cluster
 
@@ -120,7 +121,7 @@ hf download Qwen/Qwen3.5-4B
 ```
 Then open `src/training/cluster/train_writer.sbatch` and set the partition / GPU lines for your cluster.
 
-### 5c. Quick check (about 2 minutes), then the full search
+### 5c. Quick check first and then the full search
 
 ```bash
 sbatch src/training/cluster/train_writer.sbatch --quick
@@ -144,6 +145,9 @@ On the cluster, `results/lora_writer_cluster2/` collects:
 - `<run>/curve.png`: each run's training and validation curves.
 
 ### 5d. Bring the results back on the Mac from the repository root
+Zip all the files obtained during the run. A sample command:
+cd ~/ece110 && zip -r cluster3_results.zip results/lora_writer_cluster3 models/lora_runs_cluster3 train3.log
+Download that folder on your laptop.
 
 ### 5e. Convert to MLX, then stage B
 
