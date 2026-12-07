@@ -58,20 +58,45 @@ def save(fig, path, note=""):
 
 def model_selection(plt):
     comparison = R / "1_model_selection/comparison/summary.csv"
-    models = [("qwen3-1.7b (earlier run)", "Qwen3-1.7B"), ("gemma4-e4b", "Gemma 4 E4B"),
-              ("qwen3-4b (earlier run)", "Qwen3-4B"), ("qwen3.5-4b", "Qwen3.5-4B")]
+    models = [("qwen3-1.7b (earlier run)", "Qwen3\n1.7B"), ("gemma4-e4b", "Gemma 4\nE4B"),
+              ("qwen3-4b (earlier run)", "Qwen3\n4B"), ("qwen3.5-4b", "Qwen3.5\n4B")]
     model_rates = [float(row(comparison, model=m, config="assistant")["pass_rate"]) for m, _ in models]
     ablation = R / "1_model_selection/qwen3-4b/summary.csv"
-    steps = [("no_rag", "Model\nalone"), ("rag_only", "+ search"), ("assistant_no_gate", "+ guard-\nrails"),
-             ("assistant_threshold", "+ threshold\ngate"), ("assistant", "+ trained\ngate"),
-             ("assistant_strict_prompt", "+ strict\nprompt")]
-    step_rates = [float(row(ablation, config=c)["pass_rate"]) for c, _ in steps]
-    fig, (left, right) = plt.subplots(1, 2, figsize=(11, 4.2), gridspec_kw={"width_ratios": [4, 6]})
-    bars(left, plt, [n for _, n in models], model_rates, "Writer model (same pipeline)", highlight=3)
+    # Each group switches one design choice; everything else stays as in the first bar of the group.
+    groups = [("Retrieval", [("no_rag", "Off"), ("rag_only", "On")]),
+              ("Guardrails\n(no gate)", [("rag_only", "Off"), ("assistant_no_gate", "On")]),
+              ("Answerability gate", [("assistant_no_gate", "None"), ("assistant_threshold", "Score\nthreshold"),
+                                      ("assistant", "Trained")]),
+              ("Prompt\n(full system)", [("assistant", "Standard"), ("assistant_strict_prompt", "Strict")])]
+    fig, (left, right) = plt.subplots(1, 2, figsize=(12, 4.6), gridspec_kw={"width_ratios": [4, 7.5]})
+    bars(left, plt, [n for _, n in models], model_rates, "Experiment 1: change the writer\n(pipeline fixed)",
+         highlight=3)
+    left.tick_params(axis="x", labelsize=10)
     left.set_ylabel("Pass rate, 42 validation questions")
-    bars(right, plt, [n for _, n in steps], step_rates, "Ablation: what each part adds (Qwen3-4B)")
+    x, ticks, labels = 0.0, [], []
+    for g, (group, configs) in enumerate(groups):
+        start = x
+        for i, (config, label) in enumerate(configs):
+            v = float(row(ablation, config=config)["pass_rate"])
+            right.bar(x, v, 0.75, color=OTHER if i == 0 else HIGHLIGHT, edgecolor="white")
+            right.annotate(f"{v:.0%}", (x, v), textcoords="offset points", xytext=(0, 2), ha="center",
+                           fontsize=10, color=MUTED)
+            ticks.append(x)
+            labels.append(label)
+            x += 1
+        right.text((start + x - 1) / 2, -0.2, group, transform=right.get_xaxis_transform(), ha="center",
+                   va="top", fontsize=10, fontweight="bold")
+        if g < len(groups) - 1:
+            right.axvline(x - 0.25, color="#dddddd", linewidth=1)
+        x += 0.5
+    right.set_xticks(ticks, labels, fontsize=10)
+    right.set_ylim(0, 1.08)
+    right.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
+    right.set_title("Experiment 2: Qwen3-4B fixed, one design choice changed at a time", loc="left", fontsize=11)
+    tidy(right)
     save(fig, R / "1_model_selection/model_selection.png",
-         "dev42 validation set. Qwen3.5-4B (highlighted) was chosen as the writer.")
+         "dev42 validation set. Left: Qwen3.5-4B (highlighted) was chosen. Right: light bar = the choice off/baseline, "
+         "dark = on; standard assistant 55%, strict-prompt variant 62%.")
     plt.close(fig)
 
 
@@ -99,7 +124,8 @@ def guardrails_impact(plt):
     ax.set_ylim(0, 1.12)
     ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
     ax.set_ylabel("Questions handled correctly")
-    ax.set_title("Impact of the guardrails and the gate (Qwen3-4B, 42 validation questions)", loc="left", fontsize=11)
+    ax.set_title("Guardrails and gate enabled together vs search + model only (Qwen3-4B, 42 validation questions)",
+                 loc="left", fontsize=11)
     ax.legend(frameon=False, fontsize=9, loc="upper left", ncol=2, bbox_to_anchor=(0, -0.2))
     tidy(ax)
     save(fig, R / "1_model_selection/guardrails_impact.png",
@@ -241,14 +267,29 @@ def final_results(plt):
                                                     "summary.csv", config="assistant")["pass_rate"])),
         ("LoRA sweep set\n(base, 100 q)", float(row(R / "7_lora_sweeps/summary.csv", sweep="base")["pass_rate"])),
         ("Conversations\n(23 turns)", float(conversations["turn_pass_rate"])),
-        ("Held-out test\n(65 q, human-checked)", float(row(R / "8_held_out_test/summary.csv",
-                                                           config="assistant")["pass_rate"])),
     ]
-    fig, ax = plt.subplots(figsize=(10, 4.2))
-    bars(ax, plt, [n for n, _ in sets], [v for _, v in sets], "Final system (Qwen3.5-4B + reranker + trained gate)",
-         highlight=len(sets) - 1)
+    held_out = row(R / "8_held_out_test/summary.csv", config="assistant")
+    n = int(held_out["questions"])
+    held = [("Held-out test\n(automatic grade)", float(held_out["auto_pass_rate"])),
+            (f"Held-out test\n(after reviewing\n{held_out['human_checked']} replies)", float(held_out["pass_rate"]))]
+    fig, ax = plt.subplots(figsize=(11, 4.4))
+    labels = [name for name, _ in sets + held]
+    values = [v for _, v in sets + held]
+    colors = [OTHER] * len(sets) + [OTHER, HIGHLIGHT]
+    drawn = ax.bar(range(len(values)), values, 0.6, color=colors, edgecolor="white")
+    for i, (bar, v) in enumerate(zip(drawn, values)):
+        text = f"{round(v * n)}/{n} = {v:.1%}" if i >= len(sets) else f"{v:.0%}"
+        ax.annotate(text, (bar.get_x() + bar.get_width() / 2, v), textcoords="offset points", xytext=(0, 2),
+                    ha="center", fontsize=9, color=MUTED)
+    ax.axvline(len(sets) - 0.5, color="#dddddd", linewidth=1)
+    ax.set_xticks(range(len(labels)), labels, fontsize=9)
+    ax.set_ylim(0, 1.08)
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
+    ax.set_title("Final system (Qwen3.5-4B + reranker + trained gate)", loc="left", fontsize=11)
+    tidy(ax)
     ax.set_ylabel("Pass rate")
-    save(fig, R / "final_results.png", "The held-out test was run once, on the frozen final system.")
+    save(fig, R / "final_results.png", "The held-out test was run once, on the frozen final system. "
+         "Its two bars are the same replies: automatic grade, then after we reviewed the grader's failures.")
     plt.close(fig)
 
 
