@@ -54,6 +54,7 @@ results. All reported numbers come from the saved result files linked in the REA
 | LoRA rank and scale sweeps ([lora_sweeps.py](src/training/lora_sweeps.py)) | Claude found that the base model and the adapter had been given different prompts and reply limits, unified them, wrote the sweep script with the scale-0 check, and drafted the 8 new questions of the 100-question sweep set | Took up the suggestion to sweep rank and scale, chose to retrain so the adapter was the only difference, ran the training and the sweeps, and read the results |
 | Data split and test set | Claude converted our handwritten test questions to JSON and helped plan the train / validation / test split | Wrote the questions and chose the split |
 | Repository and documentation | ChatGPT and Claude helped reorganize the folders and draft the README, SETUP, this file and the results/data/models READMEs | Reviewed and edited the text and checked every number against the saved results |
+| Presentation slides and speaker notes | We consulted ChatGPT for feedback on which results to present, how to organize the slides, and how to explain the methods and charts. It suggested wording and helped check claims against the saved results. | We selected the examples and figures, prepared the slides, reviewed and adapted the suggested wording, and recorded the walkthrough. |
 
 ## References
 
