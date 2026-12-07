@@ -36,14 +36,6 @@ then rebuild the summary and charts:
 .venv/bin/python -B -m src.evaluation.evaluate_conversations --summary
 ```
 
-**Weak spots to look for.** These are known from reading the code; the test shows whether they matter:
-
-- **C05, C06:** a short new question (6 words or fewer) right after another question is treated as a
-  follow-up. That skips the off-topic check and the answer/abstain gate.
-- **C08:** a follow-up without a pronoun ("which ones are left…") is treated as a new question.
-
-Fix what fails, re-run step 1, and only then go on. Any later change to memory means retraining.
-
 ---
 
 ## Step 2 — Freeze the writer's input format
@@ -102,45 +94,30 @@ no_rag rag_only assistant_no_rerank
 ```bash
 HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.training.build_sft_data
 ```
-
-By default there's no length limit: the cluster GPU can handle every example. Results in `data/train/writer/`:
+Results in `data/train/writer/`:
 
 - `train.jsonl`, `valid.jsonl`, `stats.json`;
 - `writer_format.json`;
 - `lengths.png`: tokens per example;
 - `composition.png`: answers vs NOT_IN_MANUAL, and single questions vs follow-ups vs clarifications.
 
-(For training on the Mac instead, add `--max-tokens 2600`.)
-
 ---
 
 ## Step 5 — Train on the cluster, pick the winner on the Mac
 
-### 5a. Upload 5 files (one command)
-
-Replace `NETID@CLUSTER` with your login, and `ece110` with any folder name you like there:
-
-```bash
-rsync -avR data/train/writer/train.jsonl data/train/writer/valid.jsonl src/training/train_lora_cluster.py src/training/cluster/ NETID@CLUSTER:ece110/
-```
-
-`-R` keeps the same folder layout, so no paths need changing.
+### 5a. Upload files 
 
 ### 5b. Set up once, on the cluster
 
-Run these on the cluster's login node. Your cluster may first need `module load python` or
-`module load cuda`: check its docs.
+Run these on the cluster.
 
 ```bash
 cd ece110 && python3 -m venv .venv-cluster && source .venv-cluster/bin/activate && pip install -r src/training/cluster/requirements.txt
 ```
-
-Download the model (about 9 GB) on the login node, because compute nodes may have no internet:
-
+Download the model (about 9 GB):
 ```bash
 hf download Qwen/Qwen3.5-4B
 ```
-
 Then open `src/training/cluster/train_writer.sbatch` and set the partition / GPU lines for your cluster.
 
 ### 5c. Quick check (about 2 minutes), then the full search
@@ -154,8 +131,7 @@ tail -f slurm-*.out
 ```
 
 If the quick run finishes, start the full search. It has 3 runs (16, 24 and 32 layers; rank 8, learning rate 5e-5);
-each run ends early once validation loss stops improving. (Round 1 swept 7 settings of learning rate, rank,
-layers and optimizer, but with the prompt bug; see results/6_lora_writer.)
+each run ends early once validation loss stops improving. 
 
 ```bash
 sbatch src/training/cluster/train_writer.sbatch
@@ -168,10 +144,6 @@ On the cluster, `results/lora_writer_cluster2/` collects:
 - `<run>/curve.png`: each run's training and validation curves.
 
 ### 5d. Bring the results back on the Mac from the repository root
-
-```bash
-rsync -avR NETID@CLUSTER:ece110/./results/lora_writer_cluster2 NETID@CLUSTER:ece110/./models/lora_runs_cluster2 .
-```
 
 ### 5e. Convert to MLX, then stage B
 
