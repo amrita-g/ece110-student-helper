@@ -5,6 +5,7 @@ Every number is read from the CSV files in results/; nothing is rerun. Run from 
 
 Writes:
     results/1_model_selection/model_selection.png   writer models compared, and the Qwen3-4B ablation
+    results/1_model_selection/guardrails_impact.png search + model alone vs the full assistant, per behavior
     results/2_retrieval/retrieval.png               search methods and chunking, then the reranker
     results/3_answer_gate/answer_gate.png           answer/abstain gate iterations and feature ablation
     results/4_assistant_iterations/iterations.png   pass rate round by round (dev42, general50)
@@ -71,6 +72,38 @@ def model_selection(plt):
     bars(right, plt, [n for _, n in steps], step_rates, "Ablation: what each part adds (Qwen3-4B)")
     save(fig, R / "1_model_selection/model_selection.png",
          "dev42 validation set. Qwen3.5-4B (highlighted) was chosen as the writer.")
+    plt.close(fig)
+
+
+def guardrails_impact(plt):
+    """Same model and questions (Qwen3-4B, dev42): search + model alone vs the full assistant, per behavior."""
+    behaviors = [("hint_only", "Graded work:\ngives a hint"), ("say_insufficient", "Not in manual:\nsays so"),
+                 ("decline_out_of_scope", "Off-topic:\ndeclines"), ("answer_directly", "Answerable:\nanswers correctly")]
+    configs = [("rag_only", "Search + model only (no guardrails, no gate)"),
+               ("assistant", "Full assistant (guardrails + trained gate)")]
+    fig, ax = plt.subplots(figsize=(10, 4.2))
+    width = 0.36
+    for i, (config, label) in enumerate(configs):
+        results = rows(R / f"1_model_selection/qwen3-4b/{config}.csv")
+        counts = []
+        for behavior, _ in behaviors:
+            group = [r for r in results if r["expected_behavior"] == behavior]
+            counts.append((sum(r["auto_pass"] == "1" for r in group), len(group)))
+        values = [passed / total for passed, total in counts]
+        drawn = ax.bar([x + (i - 0.5) * width for x in range(len(behaviors))], values, width * 0.92, label=label,
+                       color=OTHER if i == 0 else HIGHLIGHT, edgecolor="white")
+        for bar, (passed, total) in zip(drawn, counts):
+            ax.annotate(f"{passed}/{total}", (bar.get_x() + bar.get_width() / 2, passed / total),
+                        textcoords="offset points", xytext=(0, 2), ha="center", fontsize=9, color=MUTED)
+    ax.set_xticks(range(len(behaviors)), [n for _, n in behaviors], fontsize=9)
+    ax.set_ylim(0, 1.12)
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
+    ax.set_ylabel("Questions handled correctly")
+    ax.set_title("Impact of the guardrails and the gate (Qwen3-4B, 42 validation questions)", loc="left", fontsize=11)
+    ax.legend(frameon=False, fontsize=9, loc="upper left", ncol=2, bbox_to_anchor=(0, -0.2))
+    tidy(ax)
+    save(fig, R / "1_model_selection/guardrails_impact.png",
+         "Same model and questions; only the guardrails and the gate differ. Labels: questions passed / questions of that kind.")
     plt.close(fig)
 
 
@@ -223,7 +256,7 @@ def main():
     plt = pyplot()
     if plt is None:
         raise SystemExit("matplotlib is needed for the charts.")
-    for chart in (model_selection, retrieval, answer_gate, iterations, held_out_failures, final_results):
+    for chart in (model_selection, guardrails_impact, retrieval, answer_gate, iterations, held_out_failures, final_results):
         chart(plt)
 
 
