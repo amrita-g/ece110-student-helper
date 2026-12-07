@@ -62,24 +62,28 @@ def model_selection(plt):
               ("qwen3-4b (earlier run)", "Qwen3\n4B"), ("qwen3.5-4b", "Qwen3.5\n4B")]
     model_rates = [float(row(comparison, model=m, config="assistant")["pass_rate"]) for m, _ in models]
     ablation = R / "1_model_selection/qwen3-4b/summary.csv"
-    # Each group switches one design choice; everything else stays as in the first bar of the group.
-    groups = [("Retrieval", [("no_rag", "Off"), ("rag_only", "On")]),
-              ("Guardrails\n(no gate)", [("rag_only", "Off"), ("assistant_no_gate", "On")]),
-              ("Answerability gate", [("assistant_no_gate", "None"), ("assistant_threshold", "Score\nthreshold"),
-                                      ("assistant", "Trained")]),
-              ("Prompt\n(full system)", [("assistant", "Standard"), ("assistant_strict_prompt", "Strict")])]
+    # Isolated changes: within a group only one ManualAssistant option differs (evaluate_assistant.make_assistant).
+    # Baselines: several things change between bars (prompt, passages, search mode, checks), so they are shown
+    # as reference points, not as one-change toggles.
+    groups = [("Answerability gate\n(one change)", [("assistant_no_gate", "Off"),
+                                                             ("assistant_threshold", "Score\nthreshold"),
+                                                             ("assistant", "Trained")], True),
+              ("Prompt\n(one change)", [("assistant", "Standard"), ("assistant_strict_prompt", "Strict")],
+               True),
+              ("Baselines\n(several changes)", [("no_rag", "Model\nalone"), ("rag_only", "Plain\nRAG")], False)]
     fig, (left, right) = plt.subplots(1, 2, figsize=(12, 4.6), gridspec_kw={"width_ratios": [4, 7.5]})
     bars(left, plt, [n for _, n in models], model_rates, "Experiment 1: change the writer\n(pipeline fixed)",
          highlight=3)
     left.tick_params(axis="x", labelsize=10)
     left.set_ylabel("Pass rate, 42 validation questions")
     x, ticks, labels = 0.0, [], []
-    for g, (group, configs) in enumerate(groups):
+    for g, (group, configs, isolated) in enumerate(groups):
         start = x
         for i, (config, label) in enumerate(configs):
             v = float(row(ablation, config=config)["pass_rate"])
-            right.bar(x, v, 0.75, color=OTHER if i == 0 else HIGHLIGHT, edgecolor="white")
-            right.annotate(f"{v:.0%}", (x, v), textcoords="offset points", xytext=(0, 2), ha="center",
+            color = (OTHER if i == 0 else HIGHLIGHT) if isolated else "#c9ccd1"
+            right.bar(x, v, 0.75, color=color, edgecolor="white")
+            right.annotate(f"{v:.1%}", (x, v), textcoords="offset points", xytext=(0, 2), ha="center",
                            fontsize=10, color=MUTED)
             ticks.append(x)
             labels.append(label)
@@ -87,16 +91,17 @@ def model_selection(plt):
         right.text((start + x - 1) / 2, -0.2, group, transform=right.get_xaxis_transform(), ha="center",
                    va="top", fontsize=10, fontweight="bold")
         if g < len(groups) - 1:
-            right.axvline(x - 0.25, color="#dddddd", linewidth=1)
+            right.axvline(x - 0.25, color="#999999" if not groups[g + 1][2] else "#dddddd",
+                          linewidth=1.5 if not groups[g + 1][2] else 1, linestyle="--" if not groups[g + 1][2] else "-")
         x += 0.5
     right.set_xticks(ticks, labels, fontsize=10)
     right.set_ylim(0, 1.08)
     right.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
-    right.set_title("Experiment 2: Qwen3-4B fixed, one design choice changed at a time", loc="left", fontsize=11)
+    right.set_title("Experiment 2: Qwen3-4B fixed, same 42 questions", loc="left", fontsize=11)
     tidy(right)
     save(fig, R / "1_model_selection/model_selection.png",
-         "dev42 validation set. Left: Qwen3.5-4B (highlighted) was chosen. Right: light bar = the choice off/baseline, "
-         "dark = on; standard assistant 55%, strict-prompt variant 62%.")
+         "dev42 validation set. Left: Qwen3.5-4B (highlighted) was chosen. Right: the gate and prompt groups change one "
+         "option each; gray bars are baselines (model alone vs plain RAG changes the passages and the prompt).")
     plt.close(fig)
 
 
@@ -129,7 +134,8 @@ def guardrails_impact(plt):
     ax.legend(frameon=False, fontsize=9, loc="upper left", ncol=2, bbox_to_anchor=(0, -0.2))
     tidy(ax)
     save(fig, R / "1_model_selection/guardrails_impact.png",
-         "Same model and questions; only the guardrails and the gate differ. Labels: questions passed / questions of that kind.")
+         "Same model and questions. The full assistant adds the guardrails and the gate, and also its own search settings and "
+         "evidence checks, so this is the whole system vs plain RAG. Labels: questions passed / questions of that kind.")
     plt.close(fig)
 
 
