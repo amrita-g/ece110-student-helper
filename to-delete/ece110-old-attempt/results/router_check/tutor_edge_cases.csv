@@ -1,3 +1,0 @@
-id,question,expected,route,correct,reply
-E08,My circuit isn't working.,CLARIFY,CLARIFY,1,Which Lab 0 exercise or circuit do you mean? Share the prompt or describe what you’re working on.
-E10,What is the correct resistor?,CLARIFY,SEARCH,0,I couldn’t confirm an answer to that from the course material. Ask your TA for information regarding this. You can also paste the exact instruction and I'll help you interpret it.
