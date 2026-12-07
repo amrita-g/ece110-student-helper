@@ -1,8 +1,0 @@
-id,model_A,model_B
-T005,base,lora
-T006,base,lora
-E05,base,lora
-E06,base,lora
-E07,lora,base
-T012,lora,base
-T027,lora,base

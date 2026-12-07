@@ -1,2 +1,0 @@
-run,rank,learning_rate,start_val_loss,best_val_loss,best_iteration,final_val_loss,final_train_loss,minutes
-r8_lr5e-5,8,5e-05,5.811,1.161,200,1.297,0.242,43.1
