@@ -36,7 +36,7 @@ without MLX (see [SETUP.md](SETUP.md)).
 ## Video Links
 
 - Demo video: https://github.com/amrita-g/ece110-student-helper/blob/main/videos/short_video.mp4
-- Technical walkthrough: *link to be added*
+- Technical walkthrough: https://github.com/amrita-g/ece110-student-helper/blob/main/videos/386_technical_walkthrough.mp4
 
 ## Evaluation
 
