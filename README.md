@@ -52,7 +52,7 @@ experiment, with the files behind each number, is in [results/README.md](results
 | Validation, 42 questions (`dev42`) | **33/42 (78.6%)** pass; 83.3% of direct answers correct |
 | Diagnostic test set, 50 questions (`general50`) | **47/50 (94%)** |
 | Conversation memory, 11 conversations / 23 turns | **18/23 turns (78%)** pass both the answer and the memory check |
-| Held-out test, 65 handwritten questions | not run yet: it is run once, on the final system |
+| [Held-out test, 65 handwritten questions](results/8_held_out_test/summary.csv) | **53/65 (81.5%)** after review of seven replies; automatic score: **46/65 (70.8%)** |
 
 **How we got there** (each step is an experiment in [results/](results/README.md)):
 

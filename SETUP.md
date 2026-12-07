@@ -75,13 +75,13 @@ running anything.
 
 ## 4. Rerun the evaluations (Mac)
 
-The 42 validation questions (writes `summary.csv`, `summary.png` and one row per question to the chosen folder):
+The assistant evaluator defaults to Qwen3.5-4B, the 42 validation questions, and `results/local_dev_eval/`. It writes `summary.csv`, `summary.png`, and per-question results. Use `--out-dir` to keep a new run separate.
 
 ```bash
 HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_assistant assistant --model mlx-community/Qwen3.5-4B-MLX-4bit --out-dir results/my_dev_run
 ```
 
-Another question set: add `--test-file`, for example `data/extra_testing_material/general_lab_manual_questions.jsonl`.
+For a diagnostic run, add `--test-file data/diagnostic_data/general_lab_manual_questions.jsonl` and use a separate output folder such as `--out-dir results/my_general50_run`.
 
 Conversation memory (11 multi-turn conversations):
 

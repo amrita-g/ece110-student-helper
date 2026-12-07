@@ -143,13 +143,6 @@ grader passed 46/65; reading the replies, we marked 7 more as correct (`human_pa
 refusals of questions the manual covers (mostly short ones like "What is IDC?"), 3 answers missing key facts, and 1
 answer where it should have asked to clarify.
 
-## Removed: now in `_to_delete/to_delete_results/`
+## Earlier tutor experiments
 
-Nothing here is used. Safe to delete before submitting (keeps the repository clean).
-
-| Folder | Why |
-|---|---|
-| `old_pipeline/` | Results of the earlier "tutor" pipeline (`tutor_eval`, `router_check*`, `verifier_check*`, `block7_*`, `guardrails*`, Socratic LoRA `training`, ...). Its code is no longer in `src/`. All but `router_check*` and `guardrails*` have identical copies in `src/experiments/legacy-lora/`. |
-| `duplicates/` | `dev42_round2` = `dev42/3_final_base`, `general_set_round2` = `general50/4_final_base_and_lora` (identical replies and grades), and a timestamped copy of `dev42/1_qwen3.5_clarification`. |
-| `lora_writer_cluster3_raw/` | The round-3 cluster output as downloaded: every file is identical to `6_lora_writer/gpu3_*` (copied there by the import); its two summary charts were kept as `6_lora_writer/round3_*.png` |
-| `scratch/` | Smoke tests (`lora_writer_quick`, a 3-question targeted run, a quick test) and a runtime log. |
+The [legacy archive](../src/experiments/legacy-lora/) includes the earlier Socratic tutor, blind hint reviews, and trial runs. Its scripts and configs retain paths from the earlier layout. The numbered folders above contain the results for the lab manual assistant.

@@ -2,6 +2,8 @@
 
 ## Retrieval: Chunking and Search Method Comparison
 
+The tables below document the original scoring experiment and its first regrade. The [saved retrieval benchmark](../results/2_retrieval/retrieval_summary.csv) reports Hit@1 of **0.72** for section chunks with hybrid search. Use the saved benchmark for the reported result. The **0.74** below belongs to the earlier regrade.
+
 We compared two chunking strategies and three search methods on the same
 50 hand-written test questions (`data/train/retrieval_questions.jsonl`).
 Each question records the exact sentence(s) in the lab manual that answer it.

@@ -19,7 +19,7 @@ the LoRA adapters in [models/lora_runs](models/lora_runs).
 
 | Purpose | Libraries |
 |---|---|
-| PDF and slide text extraction | PyMuPDF |
+| PDF text extraction | PyMuPDF and pypdf |
 | Search | Sentence Transformers (embeddings, reranker), rank-bm25 (keyword search), NumPy |
 | Answer/abstain gate and metrics | scikit-learn, joblib |
 | Running the model on a Mac | Apple MLX, MLX-LM |
@@ -38,7 +38,7 @@ Exact versions: [requirements.txt](requirements.txt) (Mac) and
 | Training seed examples ([data/train](data/train)) | Curated and checked by us against the manuals; the LoRA training data is built from them by [build_sft_data.py](src/training/build_sft_data.py), which also adds synthetic "not covered" examples ([stats](data/train/writer/stats.json)) |
 | Validation questions and conversations ([data/validation](data/validation)) | Curated by us |
 | Held-out test questions ([data/test](data/test)) | Handwritten by us; converted to JSON with AI help (below). Reference answers drafted by Claude from the lab manuals (section noted per question) and checked by us |
-| Extra question sets ([data/extra_testing_material](data/extra_testing_material)) | Drafted with ChatGPT, then checked by us against the manuals |
+| Diagnostic question sets ([data/diagnostic_data](data/diagnostic_data)) | Drafted with ChatGPT, then checked by us against the manuals |
 
 ## AI assistance
 

@@ -10,21 +10,15 @@ from Hugging Face, with **no adapter**: no LoRA beat it (see [results/7_lora_swe
 | `lora_runs/gpu2_lr5e-05_r8_l{16,24,32}_adam/` | Round 2, layer sweep 16 / 24 / 32 (16 abstained on almost everything; dev42 0.524 / 0.595 for 24 / 32). Trained with the older prompt (extra NOT_IN_MANUAL instruction) | History only: their format fingerprint no longer matches the current prompt |
 | `lora_scale_sweep/` | Made by `lora_sweeps.py`: copies of the rank-8 config at scales 0–20, each pointing to the rank-8 weights | No: recreated on each sweep run |
 
-Each LoRA folder holds `adapters.safetensors` (the weights, converted from the cluster's PyTorch format to MLX by
-`src/training/import_cluster_runs.py`), `adapter_config.json` and `writer_format.json` (the prompt-format
-fingerprint it was trained with; `run_sft.py` refuses adapters whose fingerprint doesn't match the current data).
+The committed weights are in the three `gpu2_*` folders and the rank-4 and rank-8 `gpu3_*` folders. All listed run folders have `adapter_config.json` and `writer_format.json`. The rank-16, rank-32, and rank-64 `gpu3_*` folders contain these files only. The [saved rank and scale results](../results/7_lora_sweeps/) cover all ranks.
+
+The weights are converted from the cluster's PyTorch format to MLX by `src/training/import_cluster_runs.py`.
+`writer_format.json` records the training prompt fingerprint, which `run_sft.py` validates before scoring a run.
 Every adapter file is named `adapters.safetensors`, so the folder name is what tells them apart:
 `gpu2_` / `gpu3_` = round 2 / 3, `lr` = learning rate, `r` = rank, `l` = number of layers adapted, then the optimizer.
 
 `run_sft.py` would copy a winner to `models/writer-lora/` only if it beat the base model, so that folder doesn't exist.
 
-## Removed: now in `_to_delete/to_delete_models/`
+## Earlier checkpoints
 
-Nothing here is used. Safe to delete before submitting (549 MB).
-
-| Folder | What it was | Why it's not needed |
-|---|---|---|
-| `writer-lora_stale_round1_l16/` | An old `models/writer-lora`: byte-identical to round 1's 16-layer run | Has the prompt bug (replies start with "Thinking Process"); loading it by mistake would give the 0.286 model |
-| `lora_round1_prompt_bug/` | Round 1 cluster sweep (`gpu_*`: 7 settings of learning rate, rank, layers, Adam vs AdamW) | Trained with the prompt mismatch; all scored ~0.29. Their curves and scores stay in `results/6_lora_writer/gpu_*` |
-| `cluster_exports_raw/` | The zips brought back from the cluster (`cluster_results`, `cluster_results2`), plus the upload zip | Raw PyTorch copies of the adapters above; the MLX versions and the result files were already imported into `models/lora_runs/` and `results/6_lora_writer/` |
-| `old_socratic_lora/` | The earlier Socratic-tutor LoRA (`socratic-lora-v2`), its Mac sweep, and a copy of it that sat at the repository root (`adapters.safetensors`) | Belongs to the abandoned tutor pipeline; the current code never loads it |
+Round-1 logs and scores are in [`results/6_lora_writer/`](../results/6_lora_writer/). Earlier Socratic configs and experiment files are in the [legacy archive](../src/experiments/legacy-lora/).

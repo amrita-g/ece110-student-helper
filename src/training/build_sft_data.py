@@ -22,7 +22,7 @@ Guarding the evaluation: seed questions too similar to any evaluation question (
 dropped, so test scores aren't inflated by training on near-copies.
 
 Split: 85% train / 15% valid, stratified by (lab, behavior); a hard negative goes to the same split as the
-seed it came from. The evaluation questions in data/validation/, data/test/ and data/extra_testing_material/
+seed it came from. The evaluation questions in data/validation/, data/test/ and data/diagnostic_data/
 are never trained on.
 
 Run from the project folder (normal .venv, after downloading the reranker once):
@@ -54,7 +54,7 @@ SEED_FILE = Path("data/train/seed_examples.jsonl")
 OUTPUT_DIR = Path("data/train/writer")
 # Every folder of evaluation questions. data/train/retrieval_questions.jsonl isn't here: it only scores the search
 # (which fine-tuning the writer doesn't change), and the V1 seeds were written from it.
-EVAL_DIRS = [Path("data/validation"), Path("data/test"), Path("data/extra_testing_material")]
+EVAL_DIRS = [Path("data/validation"), Path("data/test"), Path("data/diagnostic_data")]
 VALID_SHARE = 0.15
 SPLIT_SEED = 110
 NEGATIVE_SHARE = 0.35

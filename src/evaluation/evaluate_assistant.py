@@ -1,4 +1,4 @@
-"""Evaluate the lab manual assistant on the held-out test set, and compare versions of it.
+"""Evaluate the lab manual assistant on the 42-question development set by default.
 
 Configurations (each answers every test question):
   no_rag              base Qwen, no lab manual                            -> baseline: what the model knows alone
@@ -22,17 +22,15 @@ old tutor evaluation, so results are comparable):
 Automatic scores are approximate: fill in the "human_pass" column (1 / 0) where you disagree,
 then run --summary and your grade replaces the automatic one.
 
-Run from the project folder (.venv; Qwen runs in .venv-sft by itself):
-    HF_HUB_OFFLINE=1 python -B -m src.evaluation.evaluate_assistant              # all configurations
-    HF_HUB_OFFLINE=1 python -B -m src.evaluation.evaluate_assistant assistant    # only some
-    HF_HUB_OFFLINE=1 python -B -m src.evaluation.evaluate_assistant --limit 5    # quick test (quick_test/)
-    python -B -m src.evaluation.evaluate_assistant --model Qwen/Qwen3-4B-MLX-4bit   # another model
-                                     # (results go to results/1_model_selection/qwen3-4b/)
-    python -B -m src.evaluation.evaluate_assistant --summary                     # rebuild the summary
-Outputs:
-    results/1_model_selection/qwen3-1.7b/<config>.csv    one row per question (route, sources, grade)
-    results/1_model_selection/qwen3-1.7b/summary.csv     one row per configuration
-    results/1_model_selection/qwen3-1.7b/summary.png     chart: pass rate by expected behavior, one bar per configuration
+Run from the project folder after caching the models:
+    HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_assistant
+    HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_assistant assistant assistant_no_gate
+    HF_HUB_OFFLINE=1 .venv/bin/python -B -m src.evaluation.evaluate_assistant --limit 5
+    .venv/bin/python -B -m src.evaluation.evaluate_assistant --summary --out-dir results/local_dev_eval
+
+The default run evaluates the shipped assistant with Qwen3.5-4B in results/local_dev_eval.
+Use --test-file to select a different test set and --out-dir to choose where to write its results.
+The output contains per-question CSVs, summary.csv and summary.png.
 """
 from decimal import Decimal
 import argparse
@@ -52,6 +50,7 @@ from assistant import (  # noqa: E402
     ANSWER_PROMPT, GRADED_WORK, NOT_COVERED, STRICT_PROMPT, ManualAssistant, ThresholdGate, format_passages,
     format_problem,
 )
+from chat_format import WRITER_MODEL  # noqa: E402
 from llm import Qwen  # noqa: E402
 from search import Searcher  # noqa: E402
 
@@ -59,7 +58,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from plots import summary_chart  # noqa: E402
 
 TEST_FILE = Path("data/validation/tutor_test_questions.jsonl")
-OUT_DIR = Path("results/1_model_selection/qwen3-1.7b")
+OUT_DIR = Path("results/local_dev_eval")
 CONFIGS = ["no_rag", "rag_only", "assistant", "assistant_threshold", "assistant_no_gate", "assistant_strict_prompt",
            "assistant_no_rerank", "assistant_lora"]
 
@@ -368,20 +367,20 @@ def regrade(out_dir, test_file):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("configs", nargs="*", help=f"any of {CONFIGS} (default: all)")
+    parser.add_argument("configs", nargs="*", default=["assistant"], help=f"any of {CONFIGS} (default: assistant)")
     parser.add_argument("--limit", type=int, help="only the first N questions (quick test)")
     parser.add_argument("--rerun", action="store_true", help="redo configurations that already have results")
     parser.add_argument("--summary", action="store_true", help="only rebuild the summary from saved results")
     parser.add_argument("--regrade", action="store_true",
                         help="re-score saved replies with the current grader, then rebuild the summary (no model)")
-    parser.add_argument("--model", help="MLX model to answer with (default: Qwen3-1.7B); results get their own folder")
+    parser.add_argument("--model", default=WRITER_MODEL, help=f"MLX answer writer (default: {WRITER_MODEL})")
     parser.add_argument("--test-file", type=Path, default=TEST_FILE, help="evaluate questions from this JSONL file")
     parser.add_argument("--adapter", type=Path, help="LoRA adapter folder for assistant_lora (e.g. models/lora_runs/gpu2_lr5e-05_r8_l32_adam)")
     parser.add_argument("--out-dir", type=Path, help="save results in this directory")
     args = parser.parse_args()
 
     base_dir = args.out_dir or OUT_DIR
-    if args.model and args.out_dir is None:
+    if args.model != WRITER_MODEL and args.out_dir is None:
         base_dir = OUT_DIR.with_name(f"{OUT_DIR.name}_{args.model.split('/')[-1].lower()}")
     if args.test_file != TEST_FILE and args.out_dir is None:
         base_dir = base_dir.with_name(f"{base_dir.name}_{args.test_file.stem}")
@@ -396,7 +395,7 @@ def main():
             rows = [json.loads(line) for line in test_file if line.strip()]
         rows = rows[:args.limit] if args.limit else rows
         qwen, searcher = Qwen(args.adapter, model=args.model), Searcher("sections")   # loaded once, shared by every configuration
-        for name in args.configs or CONFIGS:
+        for name in args.configs:
             if (out_dir / f"{name}.csv").exists() and not args.rerun and not args.limit:
                 print(f"{name}: already done (use --rerun to redo; your human_pass notes would be lost)")
                 continue

@@ -36,7 +36,7 @@ import time
 import traceback
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rag"))
-from src.evaluation.evaluate_assistant import CONFIGS, OUT_DIR as SINGLE_MODEL_DIR, TEST_FILE, run, summarize  # noqa: E402
+from src.evaluation.evaluate_assistant import CONFIGS, TEST_FILE, run, summarize  # noqa: E402
 from llm import Qwen as LocalModel  # noqa: E402   (the MLX worker runs any mlx-lm model, not only Qwen)
 from search import Searcher  # noqa: E402
 
@@ -46,8 +46,8 @@ DEFAULT_MODELS = {
     "gemma4-e4b": "mlx-community/gemma-4-E4B-it-qat-4bit",
 }
 EARLIER_RUNS = {   # results from evaluate_assistant.py, reused as they are (including your human_pass grades)
-    "qwen3-1.7b (earlier run)": SINGLE_MODEL_DIR,
-    "qwen3-4b (earlier run)": SINGLE_MODEL_DIR.with_name(f"{SINGLE_MODEL_DIR.name}_qwen3-4b-mlx-4bit"),
+    "qwen3-1.7b (earlier run)": Path("results/1_model_selection/qwen3-1.7b"),
+    "qwen3-4b (earlier run)": Path("results/1_model_selection/qwen3-4b"),
 }
 DEFAULT_CONFIGS = ["assistant", "assistant_strict_prompt"]
 SHOWN = ["model", "config", "pass_rate", "answer_correct", "says_ask_ta", "useful_hint_rate",
