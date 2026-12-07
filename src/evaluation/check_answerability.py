@@ -39,7 +39,6 @@ import re
 import sys
 
 import numpy as np
-from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import balanced_accuracy_score, roc_auc_score
 from sklearn.model_selection import RepeatedStratifiedKFold
@@ -183,11 +182,6 @@ def logistic():
     return make_pipeline(StandardScaler(), LogisticRegression(class_weight="balanced", max_iter=2000))
 
 
-def forest():
-    return RandomForestClassifier(n_estimators=300, max_depth=4, min_samples_leaf=3,
-                                  class_weight="balanced", random_state=0)
-
-
 def metrics(y, predicted, scores):
     y, predicted = np.asarray(y), np.asarray(predicted)
     return {
@@ -253,7 +247,6 @@ def main():
         f"current threshold ({saved})": lambda: FixedThreshold(saved),
         "re-tuned threshold": TunedThreshold,
         "logistic regression (all features)": lambda: Model(logistic, all_columns),
-        "random forest (all features)": lambda: Model(forest, all_columns),
     }
 
     summary = []
