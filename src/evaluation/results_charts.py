@@ -269,8 +269,6 @@ def final_results(plt):
     sets = [
         ("Validation\n(dev42, 42 q)", float(row(R / "4_assistant_iterations/dev42/3_final_base/summary.csv",
                                                  config="assistant")["pass_rate"])),
-        ("Extra set\n(general50, 50 q)", float(row(R / "4_assistant_iterations/general50/4_final_base_and_lora/"
-                                                    "summary.csv", config="assistant")["pass_rate"])),
         ("LoRA sweep set\n(base, 100 q)", float(row(R / "7_lora_sweeps/summary.csv", sweep="base")["pass_rate"])),
         ("Conversations\n(23 turns)", float(conversations["turn_pass_rate"])),
     ]
