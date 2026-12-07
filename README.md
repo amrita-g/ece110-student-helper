@@ -68,11 +68,6 @@ experiment, with the files behind each number, is in [results/README.md](results
 
 ![LoRA rank and scale sweeps vs the base model on the 100-question sweep set](results/7_lora_sweeps/sweeps.png)
 
-### Error Analysis
-
-- **Retrieval scoring favored page chunks.** The original scorer matched evidence strings copied from page-based PDF extraction. Section chunks could contain the same evidence with different line breaks or formatting and still be scored as misses. We revised the matching to account for those differences. See [Retrieval Evaluation](docs/RETRIEVAL_EVALUATION.md).
-- **False refusals were the most common held-out failure.** The tutor said the manual didn’t cover the question in **8 of the 12 failures**, even though the answer was in the manual. Short questions such as “What is IDC?” were among the misses. See the [failure breakdown](results/8_held_out_test/failures.png).
-
 **LoRA failure modes.** The first LoRA sweep scored 0.29 because training and inference used different
 chat templates, so every reply began with "Thinking Process…". The next round still differed from the base model
 in more than the adapter (an extra "reply NOT_IN_MANUAL" instruction and a different reply limit), so we gave
@@ -85,6 +80,11 @@ third of them "not in manual", LoRA mostly taught the writer to be cautious. On 
 errors are new-topic and mid-chat off-topic turns, where the
 assistant carried the previous topic over ([chart](results/5_conversation_memory/pass_by_role.png)). Scores come
 from an automatic grader, which we checked by reading replies; short correct answers can still be marked wrong.
+
+## Error Analysis
+
+- **Retrieval scoring favored page chunks.** The original scorer matched evidence strings copied from page-based PDF extraction. Section chunks could contain the same evidence with different line breaks or formatting and still be scored as misses. We revised the matching to account for those differences. See [Retrieval Evaluation](docs/RETRIEVAL_EVALUATION.md).
+- **False refusals were the most common held-out failure.** The tutor said the manual didn’t cover the question in **8 of the 12 failures**, even though the answer was in the manual. Short questions such as “What is IDC?” were among the misses. See the [failure breakdown](results/8_held_out_test/failures.png).
 
 ## Individual Contributions
 
