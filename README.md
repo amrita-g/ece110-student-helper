@@ -67,10 +67,7 @@ experiment, with the files behind each number, is in [results/README.md](results
 
 ![LoRA rank and scale sweeps vs the base model on the 100-question sweep set](results/7_lora_sweeps/sweeps.png)
 
-**LoRA failure modes.** The first LoRA sweep scored 0.29 because training and inference used different
-chat templates, so every reply began with "Thinking Process…". The next round still differed from the base model
-in more than the adapter (an extra "reply NOT_IN_MANUAL" instruction and a different reply limit), so we gave
-both the same prompt and limit, retrained, and swept rank and scale. Scale 0 reproduced the base model reply for
+**LoRA failure modes.** Scale 0 reproduced the base model reply for
 reply (100/100), confirming the adapter was the only difference. No setting beat the base model: every adapter
 said "the manual doesn't cover it" correctly on all 17 such questions, but answered fewer of the 58 answerable
 questions correctly (45 at rank 8 vs 51 for the base). Higher rank made this worse (rank 64: 12/58), and turning the
