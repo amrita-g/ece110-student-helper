@@ -36,7 +36,7 @@ without MLX (see [SETUP.md](SETUP.md)).
 ## Video Links
 
 - Demo video: https://github.com/amrita-g/ece110-student-helper/blob/main/videos/short_video.mp4
-- Technical walkthrough: https://github.com/amrita-g/ece110-student-helper/blob/main/videos/386_Technical_presentation.mp4
+- Technical walkthrough: https://github.com/amrita-g/ece110-student-helper/blob/main/videos/386_Technical_video.mp4
 ## Evaluation
 
 A reply passes when it does what the question needs: answers correctly, says the manual doesn't cover it,
