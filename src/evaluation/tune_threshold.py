@@ -10,7 +10,7 @@ Questions used (never the held-out test set):
                      + the retrieval benchmark questions
   should not answer: training examples labeled say_insufficient / decline_out_of_scope
 
-Rule: pick the HIGHEST threshold that blocks at most 5% of the answerable questions
+Rule: pick the HIGHEST threshold that blocks none (0%) of the answerable questions
 (wrongly refusing a real question is worse than letting the model handle one more).
 
 Run from the project folder (.venv):
@@ -34,7 +34,7 @@ from search import Searcher  # noqa: E402
 SEED_FILE = Path("data/train/seed_examples.jsonl")
 RETRIEVAL_FILE = Path("data/train/retrieval_questions.jsonl")
 OUTPUT = Path("data/course_materials/relevance_threshold.json")
-MAX_BLOCKED = 0.0   # at most 5% of answerable questions may be refused
+MAX_BLOCKED = 0.0   # no answerable question may be refused
 
 
 def load_questions():

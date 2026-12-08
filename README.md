@@ -58,7 +58,8 @@ experiment, with the files behind each number, is in [results/README.md](results
 | Step | What we compared | Result |
 |---|---|---|
 | Writer model | Qwen3-1.7B, Gemma 4 E4B, Qwen3-4B, Qwen3.5-4B (same pipeline, dev42) | 0.41 → 0.48 → 0.55 → **0.62** |
-| Ablation (Qwen3-4B, dev42) | model alone → + search → + guardrails → + threshold gate → + trained gate → + strict prompt | 0.10 → 0.36 → 0.41 → 0.48 → 0.55 → 0.62 |
+| Ablation (Qwen3-4B, dev42) | One change at a time on the full assistant: answer/abstain gate off → score threshold → trained gate; then standard → strict prompt | gate 0.41 → 0.48 → **0.55**; prompt 0.55 → **0.62** |
+| Baselines (Qwen3-4B, dev42) | Model alone; plain RAG (search + model, no gate or guardrails). Not one-change steps: plain RAG → full assistant also changes the prompt, search settings and checks | 0.10; 0.36 |
 | Retrieval (30 questions) | hybrid search vs + cross-encoder reranker | Hit@1 **0.83 → 0.97** (search time 7 ms → 0.9 s) |
 | Answer/abstain gate (held-out split) | fixed threshold → re-tuned threshold → logistic regression | balanced accuracy 0.65 → 0.82 → **0.85** (AUC 0.94) |
 | Assistant iterations (dev42 / general50) | clarification questions, grader fix, fixes from error analysis | dev42 0.786; general50 0.66 → 0.74 → **0.94** |
@@ -92,7 +93,11 @@ We designed the system collaboratively, reviewed each other's implementations, a
 - Diagnosed training–inference chat-template inconsistencies and conducted hyperparameter sweeps across learning rates, optimizers, layer counts, LoRA ranks, and adapter scales.
 - Established controlled comparisons between the base and fine-tuned models, including the scale-0 equivalence check.
 - Contributed to the trained answerability gate, cross-encoder reranking, and writer model comparisons.
+- Wrote the section-based chunking of the lab manuals and the hybrid (BGE + BM25) search code.
+- Added the guardrails' topic check and graded-work detector, with tests.
 - Developed handwritten evaluation questions and established the train, validation, and test splits.
+- Ran the final held-out test and reviewed the replies the automatic grader failed.
+- Prepared the technical walkthrough slides, speaker notes, and summary result charts.
 - Organized experimental artifacts and contributed to technical documentation and final model selection.
 
 ### Amrita
